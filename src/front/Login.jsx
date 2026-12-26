@@ -7,8 +7,8 @@ import {
   sendPasswordResetEmail
 } from "firebase/auth";
 import { Eye, EyeOff, Loader2, ShieldCheck, ArrowLeft, Activity, HeartPulse, UserCheck } from "lucide-react";
-import { auth } from "../fb/init.js";
-import api from "../services/api.js";
+import { auth } from "../fb/init";
+import api from "../services/api";
 import logo from '../migad.png'
 
 const Login = () => {
@@ -131,7 +131,7 @@ const Login = () => {
             <img
                 src={logo}
                 alt="Migad Clinic"
-                className="w-[480px] h-auto max-h-[100px] object-contain"
+                className="w-120 h-auto max-h-25 object-contain"
             />
         </div>
     </div>
@@ -192,7 +192,7 @@ const Login = () => {
               <img
                 src={logo}
                 alt="Migad Clinic"
-                className="w-[260px] h-auto max-h-[120px] object-contain"
+                className="w-65 h-auto max-h-30 object-contain"
               />
             </div>
           </div>

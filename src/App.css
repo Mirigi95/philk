@@ -1,3 +1,23 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html.dark {
+    color-scheme: dark;
+    background-color: #0a0a0a; /* neutral-950 */
+    color: #f5f5f5;            /* neutral-100 */
+  }
+
+  /* Force dark surface/text on un-annotated light utilities */
+  html.dark :is(.bg-white, .bg-stone-50, .bg-stone-100, .bg-gray-50, .bg-gray-100):not([class*="dark:bg-"]) {
+    background-color: #171717; /* neutral-900 */
+  }
+
+  html.dark :is(.text-stone-900, .text-stone-800, .text-stone-700, .text-gray-900, .text-gray-800, .text-black):not([class*="dark:text-"]) {
+    color: #f5f5f5;            /* neutral-100 */
+  }
+
+  html.dark :is(.border-stone-200, .border-stone-300, .border-gray-200, .border-gray-300):not([class*="dark:border-"]) {
+    border-color: #262626;     /* neutral-800 */
+  }
+}

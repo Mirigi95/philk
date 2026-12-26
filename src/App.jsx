@@ -1,22 +1,22 @@
 import React from 'react';
 import './App.css';
-import Login from './front/Login.js';
+import Login from './front/Login';
 import { ToastContainer } from 'react-toastify';
 import AxiosInterceptor, { ProtectedRoute } from './services/Intercept.jsx';
-import AdminDashboard from './dashes/AdminDash.js';
+import AdminDashboard from './dashes/AdminDash';
 import { Routes, Route } from 'react-router-dom';
-import { NewClient } from './doc/NewClient.js';
-import AdminLayout from './dashes/AdminLayout.js';
-import ClientList from './front/ClienstList.js';
-import useAutoLogout from './Autologout.js';
-import Appointments from './front/Appointments.js';
-import ConsultationForm from './front/Connsultations.js';
-import TreatmentForm from './front/Treatment.js';
-import ConsultationsList from './front/ConsultationList.js';
-import PatientTreatmentHistory from './front/PatientHistory.js';
-import PatientLabTests from './front/PatientLabTest.js';
-import Prescription from './front/Prescription.js';
-import LabResults from './front/LabResults.js';
+import { NewClient } from './doc/NewClient';
+import AdminLayout from './dashes/AdminLayout';
+import ClientList from './front/ClienstList';
+import useAutoLogout from './Autologout';
+import Appointments from './front/Appointments';
+import ConsultationForm from './front/Connsultations';
+import TreatmentForm from './front/Treatment';
+import ConsultationsList from './front/ConsultationList';
+import PatientTreatmentHistory from './front/PatientHistory';
+import PatientLabTests from './front/PatientLabTest';
+import Prescription from './front/Prescription';
+import LabResults from './front/LabResults';
 
 function AppContent() {
   useAutoLogout(15);
