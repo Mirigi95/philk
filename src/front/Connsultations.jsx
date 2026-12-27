@@ -188,16 +188,16 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8 space-y-6">
+    <div className="max-w-5xl mx-auto  dark:bg-blue-950 dark:text-white bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between pb-4 border-b border-slate-100">
         <div>
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <h2 className="text-xl font-bold text-teal-700 flex items-center gap-2">
             <Stethoscope className="text-blue-600" size={24} />
             Clinical Consultation
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Appointment ID: <span className="font-mono text-slate-700">{formData.appointmentId || "N/A"}</span>
+            Appointment ID: <span className="font-mono text-slate-700 dark:text-slate-200">{formData.appointmentId || "N/A"}</span>
             {patientName && ` | Patient: ${patientName}`}
           </p>
         </div>
@@ -295,7 +295,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                 name="painLevel"
                 value={formData.vitalSigns.painLevel}
                 onChange={handleVitalChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:bg-blue-600 bg-white"
               >
                 {[...Array(11).keys()].map((n) => (
                   <option key={n} value={n.toString()}>
@@ -316,7 +316,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
 
           <div className="bg-amber-50/50 border border-amber-200/60 rounded-xl p-4 space-y-3 mb-4">
             <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   name="hasAllergies"
@@ -385,7 +385,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-2 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 cursor-pointer">
                 <input
                   type="checkbox"
                   name="hasHistory"
@@ -418,7 +418,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
             </div>
 
             <div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-2 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 cursor-pointer">
                 <input
                   type="checkbox"
                   name="hasSocialHistory"
@@ -451,7 +451,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Chief Complaint <span className="text-red-500">*</span>
               </label>
               <textarea
@@ -466,7 +466,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Associated Symptoms</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Associated Symptoms</label>
               <textarea
                 name="associatedSymptoms"
                 rows={2}
@@ -516,7 +516,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Review of Systems</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Review of Systems</label>
               <textarea
                 name="reviewOfSystems"
                 rows={2}
@@ -528,7 +528,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Physical Examination</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Physical Examination</label>
               <textarea
                 name="physicalExam"
                 rows={2}
@@ -541,7 +541,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1">
               <FlaskConical size={14} className="text-purple-600" /> Lab Tests / Document IDs
             </label>
             <div className="flex gap-2">
@@ -565,13 +565,13 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
               {formData.tests.map((testId, idx) => (
                 <span
                   key={idx}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs border border-slate-200 font-mono"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 dark:text-slate-200 text-xs border border-slate-200 font-mono"
                 >
                   {testId}
                   <button
                     type="button"
                     onClick={() => handleRemoveTest(idx)}
-                    className="text-slate-400 hover:text-slate-700"
+                    className="text-slate-400 hover:text-slate-700 dark:text-slate-200"
                   >
                     ×
                   </button>

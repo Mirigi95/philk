@@ -36,7 +36,7 @@ export default async function handler(req, res) {
       uid: decoded.uid,
       role: userData.role,
       clientId: userData.clientId,
-      name: userData.name,
+      name: userData.name || userData.displayName,
       email: decoded.email || userData.email,
       facility: userData.facility,
       practiseNo: userData.practiseNo,

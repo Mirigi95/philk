@@ -100,8 +100,8 @@ const Appointments = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Appointments Schedule</h1>
-          <p className="text-sm text-gray-500">Manage facility patient bookings and consultations</p>
+          <h1 className="text-2xl font-bold dark:text-white text-gray-900">Appointments Schedule</h1>
+          <p className="text-sm dark:text-teal-300 text-gray-500">Manage facility patient bookings and consultations</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -121,7 +121,7 @@ const Appointments = () => {
       </div>
 
       {/* Filters & Search */}
-      <div className="flex flex-col md:flex-row gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+      <div className="flex flex-col md:flex-row gap-4 bg-white dark:bg-blue-950 dark:text-white p-4 rounded-xl shadow-sm border border-gray-200">
         <div className="relative flex-1">
           <Search className="w-5 h-5 absolute left-3 top-2.5 text-gray-400" />
           <input
@@ -135,7 +135,8 @@ const Appointments = () => {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm"
+          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none
+           bg-white dark:bg-green-700 text-sm"
         >
           <option value="ALL">All Statuses</option>
           <option value="Scheduled">Scheduled</option>
@@ -147,13 +148,13 @@ const Appointments = () => {
       {/* Error State */}
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3 text-red-700">
-          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <AlertCircle className="w-5 h-5 shrink-0" />
           <span className="text-sm">{error}</span>
         </div>
       )}
 
       {/* Table Container */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div className="bg-white dark:bg-blue-950 dark:text-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center p-12">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
@@ -180,13 +181,13 @@ const Appointments = () => {
                 {filteredAppointments.map((appt, idx) => (
                   <tr key={appt.id || appt._id || idx} className="hover:bg-gray-50 transition">
                     <td className="p-4">
-                      <div className="font-medium text-gray-900">{appt.clientName || "N/A"}</div>
+                      <div className="font-medium text-gray-900 dark:text-white">{appt.clientName || "N/A"}</div>
                       <div className="text-xs text-gray-500">ID: {appt.clientId || "N/A"}</div>
                     </td>
                     <td className="p-4">{appt?.appointmentId || "null"}</td>
                     <td className="p-4">
-                      <div className="flex items-center gap-1.5 text-gray-700">
-                        <Calendar className="w-4 h-4 text-gray-400" />
+                      <div className="flex items-center gap-1.5 dark:text-teal-400 text-gray-700">
+                        <Calendar className="w-4 h-4 dark:text-white text-gray-400" />
                         {appt.appointmentDate
                           ? new Date(appt.appointmentDate).toLocaleString([], {
                               dateStyle: "medium",
@@ -196,13 +197,13 @@ const Appointments = () => {
                       </div>
                     </td>
                     <td className="p-4">
-                      <div className="flex items-center gap-1.5 text-gray-700">
+                      <div className="flex items-center gap-1.5 dark:text-white text-gray-700">
                         <User className="w-4 h-4 text-gray-400" />
                         {appt.doctorName || "Unassigned"}
                       </div>
                     </td>
                     <td className="p-4">{getStatusBadge(appt.status)}</td>
-                    <td className="p-4 text-gray-500 max-w-xs truncate">{appt.notes || "-"}</td>
+                    <td className="p-4 text-gray-500 dark:text-white max-w-xs truncate">{appt.notes || "-"}</td>
                     <td className="p-4">
                       <button 
                         onClick={() => handleAttend(appt)}

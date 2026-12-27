@@ -259,22 +259,22 @@ const TreatmentForm = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8 space-y-6">
+    <div className="max-w-4xl mx-auto bg-white dark:bg-blue-950 border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between pb-4 border-b border-slate-100">
         <div>
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <Pill className="text-blue-600" size={24} />
+          <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+            <Pill className="text-blue-600 dark:text-white" size={24} />
             Treatment & Prescription
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             Patient ID:{" "}
-            <span className="font-mono text-slate-700">{formData.clientId}</span> | Appt:{" "}
-            <span className="font-mono text-slate-700">{formData.appointmentId}</span>
+            <span className="font-mono text-slate-700 dark:text-slate-200">{formData.clientId}</span> | Appt:{" "}
+            <span className="font-mono text-slate-700 dark:text-slate-200">{formData.appointmentId}</span>
           </p>
         </div>
         <div className="text-right text-xs text-slate-500">
-          <div className="flex items-center gap-1 font-medium text-slate-700">
+          <div className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-200">
             <User size={13} /> {formData.doctorEmail}
           </div>
         </div>
@@ -327,7 +327,7 @@ const TreatmentForm = ({
                   value={currentAllergyInput}
                   onChange={(e) => setCurrentAllergyInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleAddAllergy(e)}
-                  className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-blue-950 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                 />
                 <button
                   type="button"
@@ -380,11 +380,11 @@ const TreatmentForm = ({
                   setShowDropdown(true);
                 }
               }}
-              className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-lg bg-white text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-lg bg-white dark:bg-blue-950 text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
 
             {showDropdown && (
-              <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-y-auto text-xs">
+              <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-blue-950 border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-y-auto text-xs">
                 {searchingIcd ? (
                   <div className="px-3 py-2 text-slate-400">Searching ICD codes...</div>
                 ) : suggestions.length > 0 ? (
@@ -423,7 +423,7 @@ const TreatmentForm = ({
               name="diagnosisNotes"
               value={formData.diagnosisNotes}
               onChange={handleChange}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white dark:bg-blue-950 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
         </div>
@@ -431,7 +431,7 @@ const TreatmentForm = ({
         {/* Prescription Table */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
               <Pill size={15} className="text-blue-600" />
               Prescribed Medications
             </h3>
@@ -498,7 +498,7 @@ const TreatmentForm = ({
         {/* Treatment & Lab Tests */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
               Treatment Procedure
             </label>
             <input
@@ -512,7 +512,7 @@ const TreatmentForm = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1">
               <FlaskConical size={14} className="text-purple-600" /> Lab Tests / Document IDs
             </label>
             <div className="flex gap-2">
@@ -536,13 +536,13 @@ const TreatmentForm = ({
               {formData.tests.map((testId, idx) => (
                 <span
                   key={idx}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs border border-slate-200 font-mono"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 dark:text-slate-200 text-xs border border-slate-200 font-mono"
                 >
                   {testId}
                   <button
                     type="button"
                     onClick={() => handleRemoveTest(idx)}
-                    className="text-slate-400 hover:text-slate-700"
+                    className="text-slate-400 hover:text-slate-700 dark:text-slate-200"
                   >
                     ×
                   </button>
@@ -554,7 +554,7 @@ const TreatmentForm = ({
 
         {/* Vitals Summary */}
         <div>
-          <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+          <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-2 flex items-center gap-1.5">
             <Activity size={15} className="text-emerald-600" /> Vital Signs Summary
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -619,7 +619,7 @@ const TreatmentForm = ({
         {/* Follow-up & Notes */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1">
               <Calendar size={14} /> Follow-Up Schedule
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -642,7 +642,7 @@ const TreatmentForm = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
               Additional Clinical Notes
             </label>
             <textarea

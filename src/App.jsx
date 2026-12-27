@@ -17,6 +17,7 @@ import PatientTreatmentHistory from './front/PatientHistory';
 import PatientLabTests from './front/PatientLabTest';
 import Prescription from './front/Prescription';
 import LabResults from './front/LabResults';
+import Staff from './front/Staff.jsx';
 
 function AppContent() {
   useAutoLogout(15);
@@ -27,17 +28,32 @@ function AppContent() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/admin" element={<AdminDashboard />}>
-          <Route index element={<Appointments/>} />
+          <Route index element={<Appointments />} />
           <Route path="client" element={<NewClient />} />
-          <Route path='list' element={<ClientList/>} />
+          <Route path='list' element={<ClientList />} />
           <Route path='appointment' element={<Appointments />} />
           <Route path='consult' element={<ConsultationForm />} />
           <Route path='constlist' element={<ConsultationsList />} />
           <Route path='history' element={<PatientTreatmentHistory />} />
-           <Route path='treatment' element={<TreatmentForm />} />
-           <Route path='labtest' element={<PatientLabTests />} />
-           <Route path='labresult' element={<LabResults/>} />
-           <Route path='prescription' element={<Prescription />} />
+          <Route path='treatment' element={<TreatmentForm />} />
+          <Route path='labtest' element={<PatientLabTests />} />
+          <Route path='labresult' element={<LabResults />} />
+          <Route path='prescription' element={<Prescription />} />
+          <Route path='doctors' element={<Staff />} />
+        </Route>
+        <Route path="/dashboard" element={<AdminDashboard />}>
+          <Route index element={<Appointments />} />
+          <Route path="client" element={<NewClient />} />
+          <Route path='list' element={<ClientList />} />
+          <Route path='appointment' element={<Appointments />} />
+          <Route path='consult' element={<ConsultationForm />} />
+          <Route path='constlist' element={<ConsultationsList />} />
+          <Route path='history' element={<PatientTreatmentHistory />} />
+          <Route path='treatment' element={<TreatmentForm />} />
+          <Route path='labtest' element={<PatientLabTests />} />
+          <Route path='labresult' element={<LabResults />} />
+          <Route path='prescription' element={<Prescription />} />
+          <Route path='doctors' element={<Staff />} />
         </Route>
       </Route>
     </Routes>

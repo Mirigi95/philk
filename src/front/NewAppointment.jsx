@@ -103,20 +103,20 @@ const AppointmentForm = ({ preselectedClient, onCancel, onSuccess }) => {
       {/* Alert Messages */}
       {error && (
         <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
-          <ShieldAlert size={18} className="flex-shrink-0" />
+          <ShieldAlert size={18} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center gap-2">
-          <CheckCircle2 size={18} className="flex-shrink-0" />
+          <CheckCircle2 size={18} className="shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {/* Form Container */}
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="bg-white dark:bg-blue-950 dark:text-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
         
         {/* Patient Selection Banner / Dropdown */}
         <div>

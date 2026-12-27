@@ -36,7 +36,7 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
 
       const response = await api.get("/clinic/consultation", {
         headers: { Authorization: `Bearer ${token}` },
@@ -124,7 +124,7 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
   });
 
   return (
-    <div className="max-w-6xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm p-6 space-y-6">
+    <div className="max-w-6xl mx-auto  dark:bg-blue-950 dark:text-white bg-white border border-slate-200 rounded-2xl shadow-sm p-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
         <div>
@@ -367,11 +367,11 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
       {/* Patient Treatment History Modal */}
       {isHistoryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto my-auto">
+          <div className="relative w-full max-w-4xl bg-white  dark:bg-blue-800 rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="sticky top-0 right-0 z-10 flex justify-end p-4 bg-white/80 backdrop-blur-xs rounded-t-2xl border-b border-slate-100">
               <button
                 onClick={handleCloseHistoryModal}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+                className="p-1.5 rounded-lg bg-slate-100 dark:bg-blue-800 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors"
                 title="Close Modal"
               >
                 <X size={18} />

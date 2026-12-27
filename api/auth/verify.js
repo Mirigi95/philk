@@ -28,7 +28,8 @@ export async function verifySession(req, res) {
       ...decodedToken,
       role: userData.role,
       clientId: userData.clientId,
-      name: userData.name,
+      name: userData.name || userData.displayName,
+      facility: userData.facility,
     };
   } catch (error) {
     console.error("Session verification error:", error.message);
