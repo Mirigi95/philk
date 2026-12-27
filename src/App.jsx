@@ -1,6 +1,7 @@
 import React from 'react';
 import './App.css';
 import Login from './front/Login';
+import { HeartbeatLoader } from "react-spinners";
 import { ToastContainer } from 'react-toastify';
 import AxiosInterceptor, { ProtectedRoute } from './services/Intercept.jsx';
 import AdminDashboard from './dashes/AdminDash';
@@ -18,16 +19,18 @@ import PatientLabTests from './front/PatientLabTest';
 import Prescription from './front/Prescription';
 import LabResults from './front/LabResults';
 import Staff from './front/Staff.jsx';
+import NotFound from './NotFound.jsx';
+import PharmacyStockPOS from './forms/StockForm.jsx';
 
 function AppContent() {
   useAutoLogout(15);
   return (
     <Routes>
-      <Route path="/" element={<Login />} />
+      
       <Route path="/login" element={<Login />} />
 
       <Route element={<ProtectedRoute />}>
-        <Route path="/admin" element={<AdminDashboard />}>
+        <Route path="/" element={<AdminDashboard />}>
           <Route index element={<Appointments />} />
           <Route path="client" element={<NewClient />} />
           <Route path='list' element={<ClientList />} />
@@ -39,7 +42,9 @@ function AppContent() {
           <Route path='labtest' element={<PatientLabTests />} />
           <Route path='labresult' element={<LabResults />} />
           <Route path='prescription' element={<Prescription />} />
-          <Route path='doctors' element={<Staff />} />
+          <Route path='addStock' element={<PharmacyStockPOS />} />
+          <Route path='staff' element={<Staff />} />
+          <Route path='*' element={<NotFound />} />
         </Route>
         <Route path="/dashboard" element={<AdminDashboard />}>
           <Route index element={<Appointments />} />
@@ -53,6 +58,7 @@ function AppContent() {
           <Route path='labtest' element={<PatientLabTests />} />
           <Route path='labresult' element={<LabResults />} />
           <Route path='prescription' element={<Prescription />} />
+          <Route path='addStock' element={<PharmacyStockPOS />} />
           <Route path='doctors' element={<Staff />} />
         </Route>
       </Route>

@@ -12,9 +12,24 @@ import {
   Wind,
   ShieldAlert,
   UserCheck,
-  FlaskConical, // Added missing icon
+  FlaskConical,
 } from "lucide-react";
 import api from "../services/api";
+
+const inputCls =
+  "w-full px-3 py-2 text-xs bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all";
+
+const textareaCls =
+  "w-full p-2.5 text-xs bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all";
+
+const labelCls =
+  "block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1";
+
+const fieldLabelCls =
+  "block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1";
+
+const sectionHeadingCls =
+  "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-2";
 
 const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
   const appointmentId = appointmentData?.appointmentId;
@@ -39,9 +54,8 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
     medications: "",
     notes: "",
     followUpDate: "",
-    tests: [], // Added missing array field
+    tests: [],
 
-    // History Flags & Fields
     hasAllergies: false,
     allergiesList: [],
     allergies: "",
@@ -51,7 +65,6 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
     hasSocialHistory: false,
     socialHistory: "",
 
-    // Nested Vital Signs
     vitalSigns: {
       bloodPressure: "",
       temperature: "",
@@ -63,12 +76,11 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
   });
 
   const [currentAllergyInput, setCurrentAllergyInput] = useState("");
-  const [currentTestInput, setCurrentTestInput] = useState(""); // Added missing state
+  const [currentTestInput, setCurrentTestInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Sync external props if they change
   useEffect(() => {
     if (appointmentId || clientId) {
       setFormData((prev) => ({
@@ -79,7 +91,6 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
     }
   }, [appointmentId, clientId]);
 
-  // Top-level input change handler
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData((prev) => ({
@@ -88,7 +99,6 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
     }));
   };
 
-  // Lab Tests Management
   const handleAddTest = (e) => {
     if (e) e.preventDefault();
     const trimmed = currentTestInput.trim();
@@ -110,7 +120,6 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
     }));
   };
 
-  // Nested Vital Signs Handler
   const handleVitalChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -122,7 +131,6 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
     }));
   };
 
-  // Allergy Handlers
   const handleAddAllergy = (e) => {
     if (e) e.preventDefault();
     const trimmed = currentAllergyInput.trim();
@@ -140,7 +148,9 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
   };
 
   const handleRemoveAllergy = (indexToRemove) => {
-    const updatedList = formData.allergiesList.filter((_, idx) => idx !== indexToRemove);
+    const updatedList = formData.allergiesList.filter(
+      (_, idx) => idx !== indexToRemove
+    );
     setFormData((prev) => ({
       ...prev,
       hasAllergies: updatedList.length > 0,
@@ -149,7 +159,6 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
     }));
   };
 
-  // Form Submit Handler
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -181,41 +190,55 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
         }, 1200);
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || "An error occurred during submission.");
+      setError(
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          err.message ||
+          "An error occurred during submission."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto  dark:bg-blue-950 dark:text-white bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8 space-y-6">
+    <div className="max-w-5xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-2xl shadow-sm p-6 md:p-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
         <div>
-          <h2 className="text-xl font-bold text-teal-700 flex items-center gap-2">
-            <Stethoscope className="text-blue-600" size={24} />
+          <h2 className="text-xl font-bold text-teal-700 dark:text-teal-400 flex items-center gap-2">
+            <Stethoscope className="text-blue-600 dark:text-blue-400" size={24} />
             Clinical Consultation
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Appointment ID: <span className="font-mono text-slate-700 dark:text-slate-200">{formData.appointmentId || "N/A"}</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Appointment ID:{" "}
+            <span className="font-mono text-slate-700 dark:text-slate-200">
+              {formData.appointmentId || "N/A"}
+            </span>
             {patientName && ` | Patient: ${patientName}`}
           </p>
         </div>
-        <div className="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700">
+        <div className="flex items-center gap-2 bg-blue-50 dark:bg-blue-950/70 border border-blue-100 dark:border-blue-900 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 dark:text-blue-300 shrink-0">
           <UserCheck size={14} /> Attending: Dr. {formData.doctor}
         </div>
       </div>
 
       {/* Alerts */}
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm flex items-center gap-2"
+        >
           <ShieldAlert size={18} />
           {error}
         </div>
       )}
 
       {successMsg && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
+        <div
+          role="status"
+          className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-sm"
+        >
           {successMsg}
         </div>
       )}
@@ -223,25 +246,25 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* SECTION 1: Vital Signs */}
         <div>
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-            <Activity size={16} className="text-emerald-500" />
-            Triage & Vital Signs
+          <h3 className={`${sectionHeadingCls} mb-3`}>
+            <Activity size={16} className="text-emerald-500 dark:text-emerald-400" />
+            Triage &amp; Vital Signs
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">BP (mmHg)</label>
+              <label className={labelCls}>BP (mmHg)</label>
               <input
                 type="text"
                 name="bloodPressure"
                 placeholder="120/80"
                 value={formData.vitalSigns.bloodPressure}
                 onChange={handleVitalChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                <Thermometer size={12} className="text-red-500" /> Temp (°C)
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <Thermometer size={12} className="text-red-500 dark:text-red-400" /> Temp (°C)
               </label>
               <input
                 type="text"
@@ -249,12 +272,12 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                 placeholder="36.8"
                 value={formData.vitalSigns.temperature}
                 onChange={handleVitalChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className=" text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                <Heart size={12} className="text-pink-500" /> Pulse (bpm)
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <Heart size={12} className="text-pink-500 dark:text-pink-400" /> Pulse (bpm)
               </label>
               <input
                 type="text"
@@ -262,12 +285,12 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                 placeholder="72"
                 value={formData.vitalSigns.pulse}
                 onChange={handleVitalChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className=" text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                <Wind size={12} className="text-blue-500" /> Resp Rate
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <Wind size={12} className="text-blue-500 dark:text-blue-400" /> Resp Rate
               </label>
               <input
                 type="text"
@@ -275,27 +298,27 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                 placeholder="18"
                 value={formData.vitalSigns.respiratoryRate}
                 onChange={handleVitalChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">SpO2 (%)</label>
+              <label className={labelCls}>SpO2 (%)</label>
               <input
                 type="text"
                 name="oxygenSaturation"
                 placeholder="98"
                 value={formData.vitalSigns.oxygenSaturation}
                 onChange={handleVitalChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Pain (0-10)</label>
+              <label className={labelCls}>Pain (0-10)</label>
               <select
                 name="painLevel"
                 value={formData.vitalSigns.painLevel}
                 onChange={handleVitalChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:bg-blue-600 bg-white"
+                className={inputCls}
               >
                 {[...Array(11).keys()].map((n) => (
                   <option key={n} value={n.toString()}>
@@ -308,33 +331,31 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
         </div>
 
         {/* SECTION 2: Allergies & Medical History */}
-        <div className="pt-4 border-t border-slate-100">
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-            <AlertTriangle size={16} className="text-amber-500" />
-            Allergies & Patient History
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <h3 className={`${sectionHeadingCls} mb-3`}>
+            <AlertTriangle size={16} className="text-amber-500 dark:text-amber-400" />
+            Allergies &amp; Patient History
           </h3>
 
-          <div className="bg-amber-50/50 border border-amber-200/60 rounded-xl p-4 space-y-3 mb-4">
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  name="hasAllergies"
-                  checked={formData.hasAllergies}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setFormData((prev) => ({
-                      ...prev,
-                      hasAllergies: checked,
-                      allergiesList: checked ? prev.allergiesList : [],
-                      allergies: checked ? prev.allergies : "",
-                    }));
-                  }}
-                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                />
-                Known Patient Allergies
-              </label>
-            </div>
+          <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/70 rounded-xl p-4 space-y-3 mb-4">
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-amber-200 cursor-pointer">
+              <input
+                type="checkbox"
+                name="hasAllergies"
+                checked={formData.hasAllergies}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setFormData((prev) => ({
+                    ...prev,
+                    hasAllergies: checked,
+                    allergiesList: checked ? prev.allergiesList : [],
+                    allergies: checked ? prev.allergies : "",
+                  }));
+                }}
+                className="rounded border-slate-300 dark:border-amber-700 text-amber-600 focus:ring-amber-500"
+              />
+              Known Patient Allergies
+            </label>
 
             {formData.hasAllergies && (
               <div className="space-y-3 pt-2">
@@ -350,29 +371,28 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                         handleAddAllergy(e);
                       }
                     }}
-                    className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className={`${inputCls} flex-1`}
                   />
                   <button
                     type="button"
                     onClick={handleAddAllergy}
-                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1"
+                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1 shrink-0"
                   >
                     <Plus size={14} /> Add
                   </button>
                 </div>
 
-                {/* Tags List */}
                 <div className="flex flex-wrap gap-2">
                   {formData.allergiesList.map((allergy, idx) => (
                     <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 text-xs font-medium border border-amber-200"
+                      key={`${allergy}-${idx}`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-xs font-medium border border-amber-200 dark:border-amber-700"
                     >
                       {allergy}
                       <button
                         type="button"
                         onClick={() => handleRemoveAllergy(idx)}
-                        className="text-amber-700 hover:text-amber-950"
+                        className="text-amber-700 dark:text-amber-300 hover:text-amber-950 dark:hover:text-white"
                       >
                         <X size={12} />
                       </button>
@@ -391,9 +411,9 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                   name="hasHistory"
                   checked={formData.hasHistory}
                   onChange={handleChange}
-                  className="rounded border-slate-300 text-blue-600"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600"
                 />
-                Include Past Medical & Family History
+                Include Past Medical &amp; Family History
               </label>
               {formData.hasHistory && (
                 <div className="space-y-2">
@@ -403,7 +423,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                     placeholder="Patient Medical History..."
                     value={formData.patientHistory}
                     onChange={handleChange}
-                    className="w-full p-2.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className={textareaCls}
                   />
                   <textarea
                     name="familyHistory"
@@ -411,7 +431,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                     placeholder="Family Medical History..."
                     value={formData.familyHistory}
                     onChange={handleChange}
-                    className="w-full p-2.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className={textareaCls}
                   />
                 </div>
               )}
@@ -424,7 +444,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                   name="hasSocialHistory"
                   checked={formData.hasSocialHistory}
                   onChange={handleChange}
-                  className="rounded border-slate-300 text-blue-600"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600"
                 />
                 Include Social History
               </label>
@@ -435,7 +455,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                   placeholder="Smoking, Alcohol intake, Occupation, Lifestyle..."
                   value={formData.socialHistory}
                   onChange={handleChange}
-                  className="w-full p-2.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className={textareaCls}
                 />
               )}
             </div>
@@ -443,15 +463,15 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
         </div>
 
         {/* SECTION 3: Clinical Evaluation */}
-        <div className="pt-4 border-t border-slate-100 space-y-4">
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-            <FileText size={16} className="text-blue-500" />
-            Clinical Notes & Examination
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <h3 className={sectionHeadingCls}>
+            <FileText size={16} className="text-blue-500 dark:text-blue-400" />
+            Clinical Notes &amp; Examination
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+              <label className={fieldLabelCls}>
                 Chief Complaint <span className="text-red-500">*</span>
               </label>
               <textarea
@@ -461,88 +481,89 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                 value={formData.chiefComplaint}
                 onChange={handleChange}
                 required
-                className="w-full p-2.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={textareaCls}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Associated Symptoms</label>
+              <label className={fieldLabelCls}>Associated Symptoms</label>
               <textarea
                 name="associatedSymptoms"
                 rows={2}
                 placeholder="Fever, chills, vomiting..."
                 value={formData.associatedSymptoms}
                 onChange={handleChange}
-                className="w-full p-2.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={textareaCls}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Onset</label>
+              <label className={labelCls}>Onset</label>
               <input
                 type="text"
                 name="onset"
                 placeholder="2 days ago"
                 value={formData.onset}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Duration</label>
+              <label className={labelCls}>Duration</label>
               <input
                 type="text"
                 name="duration"
                 placeholder="Persistent"
                 value={formData.duration}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Severity</label>
+              <label className={labelCls}>Severity</label>
               <input
                 type="text"
                 name="severity"
                 placeholder="Moderate"
                 value={formData.severity}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={inputCls}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Review of Systems</label>
+              <label className={fieldLabelCls}>Review of Systems</label>
               <textarea
                 name="reviewOfSystems"
                 rows={2}
                 placeholder="Review findings..."
                 value={formData.reviewOfSystems}
                 onChange={handleChange}
-                className="w-full p-2.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={textareaCls}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Physical Examination</label>
+              <label className={fieldLabelCls}>Physical Examination</label>
               <textarea
                 name="physicalExam"
                 rows={2}
                 placeholder="Physical examination notes..."
                 value={formData.physicalExam}
                 onChange={handleChange}
-                className="w-full p-2.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={textareaCls}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1">
-              <FlaskConical size={14} className="text-purple-600" /> Lab Tests / Document IDs
+            <label className={`${fieldLabelCls} flex items-center gap-1`}>
+              <FlaskConical size={14} className="text-purple-600 dark:text-purple-400" />
+              Lab Tests / Document IDs
             </label>
             <div className="flex gap-2">
               <input
@@ -551,12 +572,12 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
                 value={currentTestInput}
                 onChange={(e) => setCurrentTestInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleAddTest(e)}
-                className="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={`${inputCls} flex-1`}
               />
               <button
                 type="button"
                 onClick={handleAddTest}
-                className="px-3 py-2 bg-slate-800 text-white text-xs font-medium rounded-lg hover:bg-slate-900 transition-colors"
+                className="px-3 py-2 bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white text-xs font-medium rounded-lg transition-colors shrink-0"
               >
                 Add
               </button>
@@ -564,14 +585,14 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
             <div className="flex flex-wrap gap-1.5 mt-2">
               {formData.tests.map((testId, idx) => (
                 <span
-                  key={idx}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 dark:text-slate-200 text-xs border border-slate-200 font-mono"
+                  key={`${testId}-${idx}`}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs border border-slate-200 dark:border-slate-700 font-mono"
                 >
                   {testId}
                   <button
                     type="button"
                     onClick={() => handleRemoveTest(idx)}
-                    className="text-slate-400 hover:text-slate-700 dark:text-slate-200"
+                    className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                   >
                     ×
                   </button>
@@ -582,12 +603,12 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
         </div>
 
         {/* Submit Actions */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
           {onCancel && (
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50 transition-colors"
+              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>
@@ -595,7 +616,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
           <button
             type="submit"
             disabled={loading}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-medium px-5 py-2 rounded-lg text-xs shadow-sm transition-all"
+            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400/60 text-white font-medium px-5 py-2 rounded-lg text-xs shadow-sm transition-all"
           >
             <Save size={15} />
             {loading ? "Saving Record..." : "Save Consultation"}

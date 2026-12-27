@@ -12,7 +12,6 @@ const Staff = ({ tenantId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyUid, setBusyUid] = useState(null);
-
   const currentUid = auth.currentUser?.uid || null;
   const resolvedTenantId = tenantId ?? currentUid;
 
@@ -21,7 +20,7 @@ const Staff = ({ tenantId }) => {
     setError("");
     try {
       const token = sessionStorage.getItem("token");
-      const response = await api.get("/clinic/staff", {
+      const response = await api.get("/clinic/staff?type=my_staff", {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 

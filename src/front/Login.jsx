@@ -45,7 +45,7 @@ const Login = () => {
     sessionStorage.setItem("userName", name);
 
     // Route based on role
-    window.location.href = role === "Admin" ? "/admin" : "/dashboard";
+    window.location.href = role === "Admin" ? "/" : "/dashboard";
   };
 
   // --- Auth Logic ---

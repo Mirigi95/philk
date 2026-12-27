@@ -74,13 +74,13 @@ const DEPARTMENT_NAV = [
     items: [
       {
         label: "Dashboard",
-        route: "/admin",
+        route: "/",
         icon: LayoutDashboard,
         departments: [...ALL_CLINICAL_DEPTS, DEPARTMENTS.ADMIN],
       },
       {
         label: "Appointments",
-        route: "/admin/appointment",
+        route: "/appointment",
         icon: Calendar,
         departments: [DEPARTMENTS.RECEPTION, DEPARTMENTS.GENERAL, DEPARTMENTS.DENTAL],
       },
@@ -92,19 +92,19 @@ const DEPARTMENT_NAV = [
     items: [
       {
         label: "New Consultation",
-        route: "/admin/consult",
+        route: "/consult",
         icon: Stethoscope,
         departments: [DEPARTMENTS.GENERAL],
       },
       {
         label: "Consultation List",
-        route: "/admin/constlist",
+        route: "/constlist",
         icon: ClipboardList,
         departments: [DEPARTMENTS.GENERAL, DEPARTMENTS.NURSING],
       },
       {
         label: "Treatment History",
-        route: "/admin/history",
+        route: "/history",
         icon: History,
         departments: [DEPARTMENTS.GENERAL, DEPARTMENTS.NURSING],
       },
@@ -116,13 +116,13 @@ const DEPARTMENT_NAV = [
     items: [
       {
         label: "Triage & Vitals",
-        route: "/admin/vitals",
+        route: "/vitals",
         icon: HeartPulse,
         departments: [DEPARTMENTS.NURSING],
       },
       {
         label: "Patient Queue",
-        route: "/admin/list",
+        route: "/list",
         icon: Users,
         departments: [DEPARTMENTS.NURSING, DEPARTMENTS.RECEPTION],
       },
@@ -134,7 +134,13 @@ const DEPARTMENT_NAV = [
     items: [
       {
         label: "Prescriptions",
-        route: "/admin/prescription",
+        route: "/prescription",
+        icon: Pill,
+        departments: [DEPARTMENTS.PHARMACY],
+      },
+       {
+        label: "Add Stock",
+        route: "/addStock",
         icon: Pill,
         departments: [DEPARTMENTS.PHARMACY],
       },
@@ -146,43 +152,32 @@ const DEPARTMENT_NAV = [
     items: [
       {
         label: "Lab Tests",
-        route: "/admin/labtest",
+        route: "/labtest",
         icon: FlaskConical,
         departments: [DEPARTMENTS.LAB],
       },
       {
         label: "Lab Results",
-        route: "/admin/labresult",
+        route: "/labresult",
         icon: FlaskConical,
         departments: [DEPARTMENTS.LAB, DEPARTMENTS.GENERAL],
       },
     ],
   },
-  {
-    department: "Dental",
-    key: DEPARTMENTS.DENTAL,
-    items: [
-      {
-        label: "Dental Records",
-        route: "/admin/dental",
-        icon: Smile,
-        departments: [DEPARTMENTS.DENTAL],
-      },
-    ],
-  },
+ 
   {
     department: "Reception & Billing",
     key: DEPARTMENTS.RECEPTION,
     items: [
       {
         label: "Register Patient",
-        route: "/admin/client",
+        route: "/client",
         icon: UserPlus,
         departments: [DEPARTMENTS.RECEPTION],
       },
       {
         label: "Billing & Invoices",
-        route: "/admin/billing",
+        route: "/billing",
         icon: Receipt,
         departments: [DEPARTMENTS.RECEPTION],
       },
@@ -194,13 +189,13 @@ const DEPARTMENT_NAV = [
     items: [
       {
         label: "Staff & Doctors",
-        route: "/admin/staff",
+        route: "/staff",
         icon: Users,
         roles: ["admin"],
       },
       {
         label: "Clinic Settings",
-        route: "/admin/settings",
+        route: "/settings",
         icon: Settings,
         roles: ["admin"],
       },
@@ -213,28 +208,28 @@ const SETUP_TASKS = [
     id: 1,
     title: "Clinic Profile & Operating Hours",
     completed: true,
-    route: "/admin/settings",
+    route: "/settings",
     roles: ["admin"],
   },
   {
     id: 2,
     title: "Add Staff & Doctors",
     completed: true,
-    route: "/admin/staff",
+    route: "/staff",
     roles: ["admin"],
   },
   {
     id: 3,
     title: "Configure Appointment Slots",
     completed: false,
-    route: "/admin/schedules",
+    route: "/schedules",
     departments: [DEPARTMENTS.RECEPTION],
   },
   {
     id: 4,
     title: "Setup Billing & Insurance Codes",
     completed: false,
-    route: "/admin/billing",
+    route: "/billing",
     departments: [DEPARTMENTS.RECEPTION],
   },
 ];
@@ -442,7 +437,7 @@ export default function AdminDashboard() {
           title: "Add Patient",
           description: "Register a patient",
           icon: UserPlus,
-          action: () => navigate("/admin/client"),
+          action: () => navigate("/client"),
           color: "bg-emerald-600 hover:bg-emerald-700",
           departments: [DEPARTMENTS.RECEPTION],
         },
@@ -450,7 +445,7 @@ export default function AdminDashboard() {
           title: "Consultation",
           description: "Open consultation",
           icon: Stethoscope,
-          action: () => navigate("/admin/consult"),
+          action: () => navigate("/consult"),
           color: "bg-violet-600 hover:bg-violet-700",
           departments: [DEPARTMENTS.GENERAL],
         },
@@ -458,7 +453,7 @@ export default function AdminDashboard() {
           title: "View Patients",
           description: "Manage patient records",
           icon: Users,
-          action: () => navigate("/admin/list"),
+          action: () => navigate("/list"),
           color: "bg-slate-800 hover:bg-slate-900",
           departments: [DEPARTMENTS.NURSING, DEPARTMENTS.RECEPTION, DEPARTMENTS.GENERAL],
         },
@@ -758,7 +753,7 @@ export default function AdminDashboard() {
                       Recent Appointments
                     </h3>
                     <Link
-                      to="/admin/appointment"
+                      to="/appointment"
                       className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 dark:text-blue-400"
                     >
                       View All <ArrowRight size={12} />

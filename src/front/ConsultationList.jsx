@@ -3,15 +3,11 @@ import {
   Stethoscope,
   Pill,
   Search,
-  Filter,
-  Calendar,
   User,
   Clock,
   AlertCircle,
   CheckCircle2,
-  ChevronRight,
   FileText,
-  Activity,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -26,30 +22,26 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Modal State for Treatment Form & History
   const [isTreatmentModalOpen, setIsTreatmentModalOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [selectedConsultation, setSelectedConsultation] = useState(null);
 
-  // Fetch Consultations from Backend
   const fetchConsultations = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const token = sessionStorage.getItem("token");
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const response = await api.get("/clinic/consultation", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
+      const response = await api.get("/clinic/consultation", { headers });
       const data = response.data?.records || response.data || [];
       setConsultations(Array.isArray(data) ? data : []);
     } catch (err) {
       const errorMessage =
         err.response?.data?.message ||
+        err.response?.data?.error ||
         err.message ||
         "An error occurred while fetching records.";
-
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -60,7 +52,6 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
     fetchConsultations();
   }, [fetchConsultations]);
 
-  // Modal Handlers
   const handleOpenTreatmentModal = (consultation) => {
     setSelectedConsultation(consultation);
     setIsTreatmentModalOpen(true);
@@ -81,15 +72,14 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
     setSelectedConsultation(null);
   };
 
-  // Callback after saving treatment or history entries
   const handleTreatmentSuccess = () => {
     handleCloseTreatmentModal();
-    fetchConsultations(); // Refetch saved updates
+    fetchConsultations();
   };
 
   const handleHistorySuccess = () => {
     handleCloseHistoryModal();
-    fetchConsultations(); // Refetch saved updates
+    fetchConsultations();
   };
 
   const handlePrescribeClick = (consultation) => {
@@ -100,7 +90,8 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
     }
   };
 
-  // Filter consultations based on search term and status
+  const normalizedQuery = searchTerm.trim().toLowerCase();
+
   const filteredConsultations = consultations.filter((item) => {
     const patientName = item.patientName || item.patient?.name || "";
     const apptId = item.appointmentId || item.id || "";
@@ -108,12 +99,15 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
     const complaint = item.chiefComplaint || "";
 
     const matchesSearch =
-      patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      apptId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      diagCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      complaint.toLowerCase().includes(searchTerm.toLowerCase());
+      !normalizedQuery ||
+      patientName.toLowerCase().includes(normalizedQuery) ||
+      apptId.toLowerCase().includes(normalizedQuery) ||
+      diagCode.toLowerCase().includes(normalizedQuery) ||
+      complaint.toLowerCase().includes(normalizedQuery);
 
-    const hasPlan = Boolean(item.plan || item.treatmentPlan || item.prescriptions?.length);
+    const hasPlan = Boolean(
+      item.plan || item.treatmentPlan || item.prescriptions?.length
+    );
 
     const matchesStatus =
       statusFilter === "all" ||
@@ -124,30 +118,32 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
   });
 
   return (
-    <div className="max-w-6xl mx-auto  dark:bg-blue-950 dark:text-white bg-white border border-slate-200 rounded-2xl shadow-sm p-6 space-y-6">
+    <div className="max-w-6xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-2xl shadow-sm p-6 space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
         <div>
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <Stethoscope className="text-blue-600" size={24} />
+          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <Stethoscope className="text-blue-600 dark:text-blue-400" size={24} />
             Patient Consultations
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Manage clinical evaluations, treatments, and prescriptions
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={fetchConsultations}
             disabled={loading}
-            className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors"
+            className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors disabled:opacity-50"
             title="Refresh List"
           >
             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
           </button>
           {onCreateNew && (
             <button
+              type="button"
               onClick={onCreateNew}
               className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg text-xs shadow-sm flex items-center gap-1.5 transition-colors"
             >
@@ -160,59 +156,55 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 text-slate-400" size={16} />
+          <Search
+            className="absolute left-3 top-2.5 text-slate-400 dark:text-slate-500"
+            size={16}
+          />
           <input
             type="text"
             placeholder="Search patient, ID, diagnosis..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:bg-white dark:focus:bg-slate-800 transition-all"
           />
         </div>
 
-        {/* Status Filter */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg self-start sm:self-auto text-xs font-medium">
-          <button
-            onClick={() => setStatusFilter("all")}
-            className={`px-3 py-1.5 rounded-md transition-all ${statusFilter === "all"
-                ? "bg-white text-slate-800 shadow-xs"
-                : "text-slate-500 hover:text-slate-700"
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg self-start sm:self-auto text-xs font-medium">
+          {[
+            { id: "all", label: `All (${consultations.length})` },
+            { id: "pending", label: "Pending Plan" },
+            { id: "completed", label: "Completed" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-md transition-all ${
+                statusFilter === tab.id
+                  ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xs"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               }`}
-          >
-            All ({consultations.length})
-          </button>
-          <button
-            onClick={() => setStatusFilter("pending")}
-            className={`px-3 py-1.5 rounded-md transition-all ${statusFilter === "pending"
-                ? "bg-white text-slate-800 shadow-xs"
-                : "text-slate-500 hover:text-slate-700"
-              }`}
-          >
-            Pending Plan
-          </button>
-          <button
-            onClick={() => setStatusFilter("completed")}
-            className={`px-3 py-1.5 rounded-md transition-all ${statusFilter === "completed"
-                ? "bg-white text-slate-800 shadow-xs"
-                : "text-slate-500 hover:text-slate-700"
-              }`}
-          >
-            Completed
-          </button>
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm flex items-center gap-2"
+        >
           <AlertCircle size={18} />
           {error}
         </div>
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+      <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200 uppercase tracking-wider">
+          <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider">
             <tr>
               <th className="px-4 py-3">Appt / Patient</th>
               <th className="px-4 py-3">Chief Complaint</th>
@@ -223,40 +215,55 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-slate-700">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
             {loading ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-400">
+                <td
+                  colSpan={7}
+                  className="py-8 text-center text-slate-400 dark:text-slate-500"
+                >
                   <RefreshCw className="animate-spin inline-block mr-2" size={18} />
                   Loading consultations...
                 </td>
               </tr>
             ) : filteredConsultations.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-400">
+                <td
+                  colSpan={7}
+                  className="py-8 text-center text-slate-400 dark:text-slate-500"
+                >
                   No consultation records found.
                 </td>
               </tr>
             ) : (
               filteredConsultations.map((item) => {
-                const hasPlan = Boolean(item.plan || item.treatmentPlan || item.prescriptions?.length);
+                const hasPlan = Boolean(
+                  item.plan || item.treatmentPlan || item.prescriptions?.length
+                );
+                const patientLabel =
+                  item.patientName || item.patient?.name || item.clientId || "Unknown Patient";
 
                 return (
-                  <tr key={item.id || item.appointmentId} className="hover:bg-slate-50/80 transition-colors">
+                  <tr
+                    key={item.id || item.appointmentId}
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                  >
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-                        <User size={13} className="text-slate-400" />
-                        {item.clientId || item.patient?.name || "Unknown Patient"}
+                      <div className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <User size={13} className="text-slate-400 dark:text-slate-500" />
+                        {patientLabel}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                      <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
                         ID: {item.appointmentId || item.id || "N/A"}
                       </div>
                     </td>
 
                     <td className="px-4 py-3 max-w-xs truncate" title={item.chiefComplaint}>
-                      <span className="font-medium text-slate-800">{item.chiefComplaint || "—"}</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                        {item.chiefComplaint || "—"}
+                      </span>
                       {item.associatedSymptoms && (
-                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
                           Sx: {item.associatedSymptoms}
                         </p>
                       )}
@@ -264,47 +271,51 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
 
                     <td className="px-4 py-3">
                       {item.diagnosisCode || item.diagnosis ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold text-[11px] border border-blue-100">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 font-semibold text-[11px] border border-blue-100 dark:border-blue-900">
                           {item.diagnosisCode || item.diagnosis}
                         </span>
                       ) : (
-                        <span className="text-slate-400 italic">Pending</span>
+                        <span className="text-slate-400 dark:text-slate-500 italic">Pending</span>
                       )}
                     </td>
+
                     <td className="px-4 py-3">
                       {Array.isArray(item.tests) && item.tests.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {item.tests.map((test, index) => (
                             <span
-                              key={index}
-                              className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold text-[11px] border border-blue-100 capitalize"
+                              key={`${test}-${index}`}
+                              className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 font-semibold text-[11px] border border-blue-100 dark:border-blue-900 capitalize"
                             >
                               {test}
                             </span>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-slate-400 italic">Pending</span>
+                        <span className="text-slate-400 dark:text-slate-500 italic">Pending</span>
                       )}
                     </td>
+
                     <td className="px-4 py-3">
                       {item.vitalSigns ? (
-                        <div className="space-y-0.5 text-[11px] text-slate-600">
+                        <div className="space-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                           <div>BP: {item.vitalSigns.bloodPressure || "—"}</div>
-                          <div>HR: {item.vitalSigns.pulse ? `${item.vitalSigns.pulse} bpm` : "—"}</div>
+                          <div>
+                            HR: {item.vitalSigns.pulse ? `${item.vitalSigns.pulse} bpm` : "—"}
+                          </div>
                         </div>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-400 dark:text-slate-500">—</span>
                       )}
                     </td>
 
                     <td className="px-4 py-3">
                       {hasPlan ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-200 dark:border-emerald-900">
                           <CheckCircle2 size={12} /> Complete
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold border border-amber-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 text-[11px] font-semibold border border-amber-200 dark:border-amber-900">
                           <Clock size={12} /> Pending Plan
                         </span>
                       )}
@@ -313,8 +324,9 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
+                          type="button"
                           onClick={() => handleOpenTreatmentModal(item)}
-                          className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px] flex items-center gap-1 transition-colors border border-blue-200"
+                          className="px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/70 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 font-semibold text-[11px] flex items-center gap-1 transition-colors border border-blue-200 dark:border-blue-800"
                           title="Edit / Add Treatment Plan"
                         >
                           <FileText size={13} />
@@ -322,6 +334,7 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => handlePrescribeClick(item)}
                           className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] flex items-center gap-1 transition-colors shadow-xs"
                           title="Issue Prescription / View History"
@@ -341,12 +354,19 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
 
       {/* Treatment Form Modal */}
       {isTreatmentModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="sticky top-0 right-0 z-10 flex justify-end p-4 bg-white/80 backdrop-blur-xs rounded-t-2xl border-b border-slate-100">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
+          onClick={handleCloseTreatmentModal}
+        >
+          <div
+            className="relative w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex justify-end p-4 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xs rounded-t-2xl border-b border-slate-100 dark:border-slate-800">
               <button
+                type="button"
                 onClick={handleCloseTreatmentModal}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                 title="Close Modal"
               >
                 <X size={18} />
@@ -366,12 +386,19 @@ const ConsultationsList = ({ onSelectPrescription, onCreateNew }) => {
 
       {/* Patient Treatment History Modal */}
       {isHistoryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="relative w-full max-w-4xl bg-white  dark:bg-blue-800 rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="sticky top-0 right-0 z-10 flex justify-end p-4 bg-white/80 backdrop-blur-xs rounded-t-2xl border-b border-slate-100">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
+          onClick={handleCloseHistoryModal}
+        >
+          <div
+            className="relative w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex justify-end p-4 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xs rounded-t-2xl border-b border-slate-100 dark:border-slate-800">
               <button
+                type="button"
                 onClick={handleCloseHistoryModal}
-                className="p-1.5 rounded-lg bg-slate-100 dark:bg-blue-800 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                 title="Close Modal"
               >
                 <X size={18} />

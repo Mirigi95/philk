@@ -1,3 +1,4 @@
+import { FieldValue } from "firebase-admin/firestore";
 import { firestore } from "../_utilis/firebaseAdmin.js";
 import { verifySession } from "../auth/verify.js";
 
@@ -8,11 +9,11 @@ const isNonEmptyString = (v) => typeof v === "string" && v.trim().length > 0;
 
 export default async function handler(req, res) {
 
-    
- /* if (req.method !== "POST") {
-    res.setHeader("Allow", ["POST"]);
-    return res.status(405).json({ error: `Method ${req.method} not allowed.` });
-  } */
+
+  /* if (req.method !== "POST") {
+     res.setHeader("Allow", ["POST"]);
+     return res.status(405).json({ error: `Method ${req.method} not allowed.` });
+   } */
 
   const session = await verifySession(req, res);
   if (!session) return; // verifySession handles 401
@@ -32,22 +33,31 @@ export default async function handler(req, res) {
   }
 
   const body = req.body || {};
-  const { action } = body;
-  if (req.method === "GET") {
-  const snap = await firestore
-    .collection("users")
-    .where("clientId", "==", clientId)
-    .get();
 
-  const records = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  return res.status(200).json({ records });
-}
+  const action =
+    req.query?.type ||
+    req.body?.action ||
+    req.body?.type;
+
+ 
 
   try {
     // Created inside the handler so a bad import/init can't break module load.
     const staffCollection = firestore.collection("users");
 
     switch (action) {
+      case "my_staff": {
+        const snap = await staffCollection
+          .where("clientId", "==", clientId)
+          .get();
+
+        const records = snap.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+        }));
+
+        return res.status(200).json({ records });
+      }
       // ───────────────────────── ADD ─────────────────────────
       case "add_staff": {
         const { uid, email, displayName, staffRole = "staff", phone } = body;
@@ -147,6 +157,417 @@ export default async function handler(req, res) {
         await docRef.delete();
 
         return res.status(200).json({ deleted: true, uid });
+      }
+
+      case "add_stock": {
+        const {
+          sku = "",
+          name,
+          genericName = "",
+          category = "General",
+          dosageForm = "Tablet",
+          batchNo = "",
+          expiryDate = "",
+          quantity = 0,
+          reorderLevel = 10,
+          unitCost = 0,
+          unitPrice = 0,
+          taxable = false,
+        } = req.body || {};
+
+        if (!name || !String(name).trim()) {
+          return res.status(400).json({
+            message: "Medication name is required.",
+          });
+        }
+
+        const now = FieldValue.serverTimestamp();
+
+        const stockDoc = {
+          clientId,
+          sku: String(sku).trim(),
+          name: String(name).trim(),
+          genericName: String(genericName).trim(),
+          category: String(category).trim(),
+          dosageForm: String(dosageForm).trim(),
+          batchNo: String(batchNo).trim(),
+          expiryDate: expiryDate ? String(expiryDate).slice(0, 10) : "",
+          quantity: Math.max(0, Number(quantity) || 0),
+          reorderLevel: Math.max(0, Number(reorderLevel) || 0),
+          unitCost: Math.max(0, Number(unitCost) || 0),
+          unitPrice: Math.max(0, Number(unitPrice) || 0),
+          taxable: Boolean(taxable),
+          createdBy: session.name || "system",
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        const ref = firestore
+          .collection("facility")
+          .doc(clientId)
+          .collection("pharmacy")
+          .doc();
+
+        await ref.create(stockDoc);
+
+        return res.status(201).json({
+          id: ref.id,
+          item: {
+            id: ref.id,
+            ...stockDoc,
+          },
+          message: "Stock item added successfully.",
+        });
+      }
+
+      case "updateStock": {
+        if (!["PUT", "PATCH"].includes(req.method)) {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+        const body = req.body || {};
+        const stockId = String(req.query?.id || body.id || "").trim();
+
+        if (!stockId) {
+          return res.status(400).json({ message: "Stock ID is required." });
+        }
+
+        const stockRef = firestore
+          .collection("facility")
+          .doc(clientId)
+          .collection("pharmacy")
+          .doc(stockId);
+
+        try {
+          const snap = await stockRef.get();
+
+          if (!snap.exists) {
+            return res.status(404).json({ message: "Stock item not found." });
+          }
+
+          const current = snap.data();
+
+          if (current.clientId !== clientId) {
+            return res.status(403).json({ message: "Unauthorized stock access." });
+          }
+
+          const allowedFields = [
+            "sku",
+            "name",
+            "genericName",
+            "category",
+            "dosageForm",
+            "batchNo",
+            "expiryDate",
+            "quantity",
+            "reorderLevel",
+            "unitCost",
+            "unitPrice",
+            "taxable",
+          ];
+
+          const updates = {};
+
+          for (const field of allowedFields) {
+            if (body[field] !== undefined) {
+              updates[field] = body[field];
+            }
+          }
+
+          if (updates.name !== undefined) {
+            updates.name = String(updates.name).trim();
+
+            if (!updates.name) {
+              return res.status(400).json({
+                message: "Medication name is required.",
+              });
+            }
+          }
+
+          if (updates.expiryDate !== undefined) {
+            updates.expiryDate = updates.expiryDate
+              ? String(updates.expiryDate).slice(0, 10)
+              : "";
+          }
+
+          for (const field of [
+            "quantity",
+            "reorderLevel",
+            "unitCost",
+            "unitPrice",
+          ]) {
+            if (updates[field] !== undefined) {
+              const value = Number(updates[field]);
+
+              if (!Number.isFinite(value) || value < 0) {
+                return res.status(400).json({
+                  message: `Invalid ${field}.`,
+                });
+              }
+
+              if (field === "quantity" || field === "reorderLevel") {
+                if (!Number.isSafeInteger(value)) {
+                  return res.status(400).json({
+                    message: `${field} must be a whole number.`,
+                  });
+                }
+              }
+
+              updates[field] = value;
+            }
+          }
+
+          if (updates.taxable !== undefined) {
+            if (typeof updates.taxable !== "boolean") {
+              return res.status(400).json({
+                message: "Invalid taxable value.",
+              });
+            }
+          }
+
+          for (const field of [
+            "sku",
+            "genericName",
+            "category",
+            "dosageForm",
+            "batchNo",
+          ]) {
+            if (updates[field] !== undefined) {
+              updates[field] = String(updates[field]).trim();
+            }
+          }
+
+          updates.updatedAt = FieldValue.serverTimestamp();
+
+          await stockRef.update(updates);
+
+          const updatedSnap = await stockRef.get();
+
+          return res.status(200).json({
+            id: stockId,
+            item: {
+              id: stockId,
+              ...updatedSnap.data(),
+            },
+            message: "Stock item updated successfully.",
+          });
+
+        } catch (error) {
+          console.error("Update stock error:", error);
+
+          return res.status(500).json({
+            message: "Failed to update stock.",
+          });
+        }
+      }
+
+      case "list_stock": {
+        // const clientId = req.user?.clientId || req.query?.clientId;
+        const category = req.query?.category;
+
+        let query = firestore.collection("facility")
+          .doc(clientId)
+          .collection("pharmacy");
+
+        if (clientId) {
+          query = query.where("clientId", "==", clientId);
+        }
+        if (category && category !== "ALL") {
+          query = query.where("category", "==", category);
+        }
+
+        const snapshot = await query.orderBy("name", "asc").get();
+
+        const records = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+        return res.status(200).json({
+          records,
+          count: records.length,
+        });
+      }
+
+      case "checkout": {
+        if (req.method !== "POST") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+        const body = req.body || {};
+
+        if (!clientId) {
+          return res.status(403).json({ message: "Facility scope required." });
+        }
+
+        const rawItems = Array.isArray(body.items) ? body.items : [];
+
+        if (!rawItems.length) {
+          return res.status(400).json({ message: "Cannot checkout an empty cart." });
+        }
+
+        const requestedByStockId = new Map();
+
+        for (const item of rawItems) {
+          const stockId = String(item?.stockId || item?.id || "").trim();
+          const qty = Number(item?.qty);
+
+          if (!stockId || !Number.isSafeInteger(qty) || qty <= 0) {
+            return res.status(400).json({
+              message: "Each item requires a valid stock ID and positive whole-number quantity.",
+            });
+          }
+
+          requestedByStockId.set(
+            stockId,
+            (requestedByStockId.get(stockId) || 0) + qty
+          );
+        }
+
+        const cashierUid = session.uid || session.email || "unknown";
+        const patientId = body.patientId ? String(body.patientId).trim() : null;
+        const paymentMethod = String(body.paymentMethod || "M-Pesa").trim();
+        const requestedDiscount = Number(body.discount || 0);
+        const applyVat = Boolean(body.applyVat);
+
+        if (!Number.isFinite(requestedDiscount) || requestedDiscount < 0) {
+          return res.status(400).json({ message: "Invalid discount." });
+        }
+
+        const saleRef = firestore.collection("pharmacy_sales").doc();
+
+        try {
+          const saleRecord = await firestore.runTransaction(async (tx) => {
+            const stockEntries = Array.from(requestedByStockId.entries());
+
+            const stockRefs = stockEntries.map(([stockId]) =>
+              firestore
+                .collection("facility")
+                .doc(clientId)
+                .collection("pharmacy")
+                .doc(stockId)
+            );
+
+            const stockSnaps = await Promise.all(
+              stockRefs.map((ref) => tx.get(ref))
+            );
+
+            const lineItems = [];
+
+            for (let i = 0; i < stockEntries.length; i++) {
+              const [stockId, qty] = stockEntries[i];
+              const snap = stockSnaps[i];
+
+              if (!snap.exists) {
+                throw Object.assign(new Error("Stock item not found."), {
+                  statusCode: 404,
+                });
+              }
+
+              const data = snap.data() || {};
+
+              if (data.clientId !== clientId) {
+                throw Object.assign(
+                  new Error("Stock item does not belong to this facility."),
+                  { statusCode: 403 }
+                );
+              }
+
+              const currentQty = Number(data.quantity) || 0;
+
+              if (currentQty < qty) {
+                throw Object.assign(
+                  new Error(
+                    `Insufficient stock for ${data.name}. Available: ${currentQty}.`
+                  ),
+                  { statusCode: 409 }
+                );
+              }
+
+              const unitPrice = Math.max(0, Number(data.unitPrice) || 0);
+              const unitCost = Math.max(0, Number(data.unitCost) || 0);
+              const taxable = applyVat || Boolean(data.taxable);
+              const lineTotal = Number((qty * unitPrice).toFixed(2));
+
+              lineItems.push({
+                stockId,
+                sku: data.sku || "",
+                name: data.name || "",
+                batchNo: data.batchNo || "",
+                qty,
+                unitCost,
+                unitPrice,
+                taxable,
+                lineTotal,
+              });
+
+              tx.update(snap.ref, {
+                quantity: currentQty - qty,
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
+
+            const subtotal = Number(
+              lineItems.reduce((sum, item) => sum + item.lineTotal, 0).toFixed(2)
+            );
+
+            const vatBase = lineItems.reduce(
+              (sum, item) => item.taxable ? sum + item.lineTotal : sum,
+              0
+            );
+
+            const vat = Number((vatBase * 0.16).toFixed(2));
+
+            const discount = Number(
+              Math.min(subtotal, requestedDiscount).toFixed(2)
+            );
+
+            const total = Number(
+              Math.max(0, subtotal + vat - discount).toFixed(2)
+            );
+
+            const receiptNo = `RX-${saleRef.id.slice(-6).toUpperCase()}`;
+
+            const sale = {
+              receiptNo,
+              clientId,
+              cashierUid,
+              cashierName: session.name || "",
+              patientId,
+              paymentMethod,
+              paymentReference: body.paymentReference
+                ? String(body.paymentReference).trim()
+                : null,
+              items: lineItems,
+              subtotal,
+              vat,
+              discount,
+              total,
+              status: "completed",
+              createdAt: FieldValue.serverTimestamp(),
+            };
+
+            tx.set(saleRef, sale);
+
+            return { id: saleRef.id, ...sale };
+          });
+
+          return res.status(201).json({
+            id: saleRecord.id,
+            receiptNo: saleRecord.receiptNo,
+            sale: saleRecord,
+            message: "Checkout completed.",
+          });
+
+        } catch (error) {
+          console.error("Checkout error:", error);
+
+          return res.status(error.statusCode || 500).json({
+            message: error.statusCode
+              ? error.message
+              : "Checkout failed.",
+          });
+        }
       }
 
       default:
