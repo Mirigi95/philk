@@ -25,6 +25,7 @@ import PharmacyPOS from './front/Pos.jsx';
 import PharmacyStock from './front/Pharmacy.jsx';
 import PharmacySales from './front/PharmacySales.jsx';
 import Signup from './front/JoinUs.jsx';
+import Settings from './billing/Settings.jsx';
 
 function AppContent() {
   useAutoLogout(15);
@@ -50,6 +51,7 @@ function AppContent() {
           <Route path='stock' element={<PharmacyStock />}  />
           <Route path='pos' element={<PharmacyPOS />} />
           <Route path='sales' element={<PharmacySales />} />
+          <Route path='settings' element={<Settings />} />
           <Route path='staff' element={<Staff />} />
           <Route path='*' element={<NotFound />} />
         </Route>

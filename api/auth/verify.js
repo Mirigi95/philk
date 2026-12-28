@@ -1,6 +1,9 @@
 // auth/verify.js
 import { auth, firestore } from "../_utilis/firebaseAdmin.js";
 
+function toClinicDocId(clientId) {
+  return String(clientId).replace(/\//g, "_");
+}
 export async function verifySession(req, res) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith("Bearer ")) {
@@ -27,7 +30,7 @@ export async function verifySession(req, res) {
     return {
       ...decodedToken,
       role: userData.role,
-      clientId: userData.clientId,
+      clientId: toClinicDocId(userData.clientId),
       name: userData.name || userData.displayName,
       facility: userData.facility,
     };

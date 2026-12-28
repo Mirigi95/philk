@@ -8,13 +8,6 @@ const FIRESTORE_ALREADY_EXISTS = 6;
 const isNonEmptyString = (v) => typeof v === "string" && v.trim().length > 0;
 
 export default async function handler(req, res) {
-
-
-  /* if (req.method !== "POST") {
-     res.setHeader("Allow", ["POST"]);
-     return res.status(405).json({ error: `Method ${req.method} not allowed.` });
-   } */
-
   const session = await verifySession(req, res);
   if (!session) return; // verifySession handles 401
 
@@ -27,23 +20,24 @@ export default async function handler(req, res) {
   if (!clientId) {
     return res.status(400).json({ error: "Missing tenant/client context on session." });
   }
-
   if (role !== "admin" && !session.admin) {
     return res.status(403).json({ error: "Forbidden: admin access required." });
   }
 
   const body = req.body || {};
-
   const action =
     req.query?.type ||
     req.body?.action ||
     req.body?.type;
 
- 
+
 
   try {
     // Created inside the handler so a bad import/init can't break module load.
     const staffCollection = firestore.collection("users");
+    const ourInfo = firestore.collection("facility").doc(clientId);
+    const serviceFee = firestore.collection("facility").doc(clientId).collection("service_Fee");
+    const labFees = firestore.collection("facility").doc(clientId).collection("lab_Fee");
 
     switch (action) {
       case "my_staff": {
@@ -575,7 +569,7 @@ export default async function handler(req, res) {
           return res.status(405).json({ message: "Method not allowed." });
         }
 
-    
+
         if (!clientId) {
           return res.status(400).json({ message: "Facility/client scope is required." });
         }
@@ -655,8 +649,8 @@ export default async function handler(req, res) {
         }
 
         //const body = req.body && typeof req.body === "object" ? req.body : {};
-       console.log(clientId); 
-          
+        console.log(clientId);
+
         if (!clientId) {
           return res.status(400).json({ message: "Facility/client scope is required." });
         }
@@ -750,6 +744,310 @@ export default async function handler(req, res) {
           message: `Close-of-day Z-report saved for ${dateKey}.`,
         });
       }
+
+      case "info": {
+        if (req.method !== "GET") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+
+
+        const ourInfo = firestore.collection("facility").doc(clientId);
+        const snap = await ourInfo.get();
+
+        if (!snap.exists) {
+          return res.status(404).json({ message: "Facility info not found." });
+        }
+
+        return res.status(200).json({
+          info: { id: snap.id, ...snap.data() },
+        });
+      }
+
+      case "update_info": {
+        if (
+          req.method !== "PUT" &&
+          req.method !== "PATCH" &&
+          req.method !== "POST"
+        ) {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+
+        const body = req.body && typeof req.body === "object" ? req.body : {};
+        const updates = {};
+
+        if (typeof body.clinicName === "string") updates.clinicName = body.clinicName.trim();
+        if (typeof body.name === "string") updates.name = body.name.trim();
+        if (typeof body.regNo === "string") updates.regNo = body.regNo.trim();
+        if (typeof body.phoneNo === "string") updates.phoneNo = body.phoneNo.trim();
+        if (typeof body.email === "string") updates.email = body.email.trim().toLowerCase();
+        if (typeof body.address === "string") updates.address = body.address.trim();
+        if (typeof body.footerNote === "string") updates.footerNotes = body.footerNote.trim();
+
+        if (Object.keys(updates).length === 0) {
+          return res
+            .status(400)
+            .json({ message: "No valid clinic fields provided to update." });
+        }
+
+        const ourInfo = firestore.collection("facility").doc(clientId);
+        await ourInfo.set(
+          {
+            ...updates,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+
+        return res.status(200).json({
+          success: true,
+          message: "Facility info updated.",
+          info: { id: clientId, ...updates },
+        });
+      }
+
+
+      case "add_service": {
+        if (req.method !== "POST") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+        const body = req.body && typeof req.body === "object" ? req.body : {};
+
+        const type = body.label || "service_charges";
+
+
+        const name = String(body.name || "").trim();
+        const category = String(body.category || "").trim();
+        const price = Number(body.price);
+
+        if (!name || name.length > 150) {
+          return res.status(400).json({
+            message: "Charge name is required and must not exceed 150 characters.",
+          });
+        }
+
+        if (body.price === undefined || body.price === null ||
+          String(body.price).trim() === "" ||
+          !Number.isFinite(price) || price < 0) {
+          return res.status(400).json({
+            message: "Price must be a valid non-negative number.",
+          });
+        }
+
+        if (body.active !== undefined && typeof body.active !== "boolean") {
+          return res.status(400).json({
+            message: "Active must be a boolean.",
+          });
+        }
+
+        const now = FieldValue.serverTimestamp();
+        const docRef = firestore.collection("facility").doc(clientId).collection("service_fee").doc();
+
+        const payload = {
+          name,
+          category,
+          price: Number(price.toFixed(2)),
+          active: body.active ?? true,
+          type,
+          clientId,
+          createdBy: session.uid,
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        await docRef.create(payload);
+        const saved = await docRef.get();
+
+        return res.status(201).json({
+          success: true,
+          item: saved,
+        });
+      }
+
+
+      case "list_service": {
+        if (req.method !== "GET") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+        const type = req.query?.label || "service_charges";
+
+
+        const category = String(req.query?.category || "").trim();
+        const search = String(req.query?.search || "").trim().toLowerCase();
+        const activeOnly = req.query?.active === "true";
+
+        let query = firestore.collection("facility").doc(clientId).collection("service_fee");
+
+
+        if (activeOnly) {
+          query = query.where("active", "==", true);
+        }
+
+        if (category) {
+          query = query.where("category", "==", category);
+        }
+
+        const snapshot = await query.get();
+
+        let items = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+        // Optional name search
+        if (search) {
+          items = items.filter((item) =>
+            String(item.name || "").toLowerCase().includes(search)
+          );
+        }
+
+        // Sort alphabetically
+        items.sort((a, b) =>
+          String(a.name || "").localeCompare(String(b.name || ""))
+        );
+
+        return res.status(200).json({
+          success: true,
+          count: items.length,
+          items,
+        });
+      }
+
+
+
+      case "update_service": {
+        if (req.method !== "PUT" && req.method !== "PATCH") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+        const body = req.body && typeof req.body === "object" ? req.body : {};
+        const id = String(body.id || req.query?.id || "").trim();
+
+        if (!id || id.includes("/")) {
+          return res.status(400).json({ message: "Invalid charge id." });
+        }
+
+        const docRef = firestore
+          .collection("facility")
+          .doc(clientId)
+          .collection("service_fee")
+          .doc(id);
+
+        const existing = await docRef.get();
+
+        if (!existing.exists || existing.data()?.clientId !== clientId) {
+          return res.status(404).json({ message: "Charge item not found." });
+        }
+
+        const updates = {
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: session.uid,
+        };
+
+        if (body.name !== undefined) {
+          const name = String(body.name || "").trim();
+
+          if (!name || name.length > 150) {
+            return res.status(400).json({
+              message: "Charge name is invalid.",
+            });
+          }
+
+          updates.name = name;
+        }
+
+        if (body.category !== undefined) {
+          updates.category = String(body.category || "").trim();
+        }
+
+        if (body.price !== undefined) {
+          const price = Number(body.price);
+
+          if (
+            String(body.price).trim() === "" ||
+            !Number.isFinite(price) ||
+            price < 0
+          ) {
+            return res.status(400).json({
+              message: "Price must be a valid non-negative number.",
+            });
+          }
+
+          updates.price = Number(price.toFixed(2));
+        }
+
+        if (body.active !== undefined) {
+          if (typeof body.active !== "boolean") {
+            return res.status(400).json({
+              message: "Active must be a boolean.",
+            });
+          }
+
+          updates.active = body.active;
+        }
+
+        if (Object.keys(updates).length === 2) {
+          return res.status(400).json({
+            message: "No fields provided for update.",
+          });
+        }
+
+        await docRef.update(updates);
+
+        const updated = await docRef.get();
+
+        return res.status(200).json({
+          success: true,
+          item: {
+            id: updated.id,
+            ...updated.data(),
+          },
+        });
+      }
+
+
+
+      case "delete_service": {
+        if (req.method !== "DELETE") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+        const id = String(req.query?.id || req.body?.id || "").trim();
+        console.log("DELETE ID:", req.method?.id, "id", id);
+
+        if (!id || id.includes("/")) {
+          return res.status(400).json({
+            message: "Invalid charge id.",
+          });
+        }
+
+        const docRef = firestore
+          .collection("facility")
+          .doc(clientId)
+          .collection("service_fee")
+          .doc(id);
+
+        const existing = await docRef.get();
+
+        if (!existing.exists || existing.data()?.clientId !== clientId) {
+          return res.status(404).json({
+            message: "Charge item not found.",
+          });
+        }
+
+        await docRef.delete();
+
+        return res.status(200).json({
+          success: true,
+          id,
+          message: "Service charge deleted successfully.",
+        });
+      }
+
+
 
       default:
         return res.status(400).json({ error: `Unknown action: ${action}` });
