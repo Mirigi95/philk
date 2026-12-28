@@ -618,7 +618,7 @@ const RecordResultModal = ({ order, testName, onClose, onSaved }) => {
                           onChange={(e) =>
                             updateComponent(idx, { name: e.target.value })
                           }
-                          className={`${inputCls} col-span-12 md:col-span-3 !py-1.5`}
+                          className={`${inputCls} col-span-12 md:col-span-3 py-1.5!`}
                         />
                         <input
                           type="text"
@@ -627,7 +627,7 @@ const RecordResultModal = ({ order, testName, onClose, onSaved }) => {
                           onChange={(e) =>
                             updateComponent(idx, { value: e.target.value })
                           }
-                          className={`${inputCls} col-span-4 md:col-span-2 !py-1.5`}
+                          className={`${inputCls} col-span-4 md:col-span-2 py-1.5!`}
                         />
                         <input
                           type="text"
@@ -636,7 +636,7 @@ const RecordResultModal = ({ order, testName, onClose, onSaved }) => {
                           onChange={(e) =>
                             updateComponent(idx, { unit: e.target.value })
                           }
-                          className={`${inputCls} col-span-4 md:col-span-2 !py-1.5`}
+                          className={`${inputCls} col-span-4 md:col-span-2 py-1.5!`}
                         />
                         <input
                           type="text"
@@ -646,7 +646,7 @@ const RecordResultModal = ({ order, testName, onClose, onSaved }) => {
                           onChange={(e) =>
                             updateComponent(idx, { low: e.target.value })
                           }
-                          className={`${inputCls} col-span-2 md:col-span-1 !py-1.5 !px-2`}
+                          className={`${inputCls} col-span-2 md:col-span-1 py-1.5! px-2!`}
                         />
                         <input
                           type="text"
@@ -656,7 +656,7 @@ const RecordResultModal = ({ order, testName, onClose, onSaved }) => {
                           onChange={(e) =>
                             updateComponent(idx, { high: e.target.value })
                           }
-                          className={`${inputCls} col-span-2 md:col-span-1 !py-1.5 !px-2`}
+                          className={`${inputCls} col-span-2 md:col-span-1 py-1.5! px-2!`}
                         />
                         <select
                           value={f}
