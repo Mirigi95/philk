@@ -1,152 +1,165 @@
 // api/auth/onboard.js
-import { auth, firestore, admin } from "../_utilis/firebaseAdmin.js";
+import { FieldValue } from "firebase-admin/firestore";
+import { auth, firestore } from "../_utilis/firebaseAdmin.js";
+
+const PLAN_PRICES = {
+  starter: 2500,
+  pro: 5000,
+};
+
+function twoDigitYear(date = new Date()) {
+  return String(date.getFullYear()).slice(-2);
+}
+
+// Firestore document IDs cannot contain "/"
+function toClinicDocId(clientId) {
+  return String(clientId).replace(/\//g, "_");
+}
+
+async function allocateClinicId(tx) {
+  const yy = twoDigitYear();
+  const counterRef = firestore.collection("counters").doc(`clinic_id_${yy}`);
+  const counterSnap = await tx.get(counterRef);
+
+  const lastSeq = counterSnap.exists
+    ? Number(counterSnap.data()?.lastSeq) || 2000
+    : 2000;
+  const nextSeq = Math.max(2001, lastSeq + 1);
+
+  tx.set(
+    counterRef,
+    {
+      year: yy,
+      lastSeq: nextSeq,
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  );
+
+  return `migad/${yy}/${nextSeq}`;
+}
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") return res.status(405).json({ message: "Method not allowed" });
+  if (req.method !== "POST") {
+    return res.status(405).json({ message: "Method not allowed" });
+  }
 
   const header = req.headers.authorization;
-  if (!header) return res.status(401).json({ message: "Missing token" });
+  if (!header || !header.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "Missing or malformed token" });
+  }
 
   try {
-    const token = header.split("Bearer ")[1];
+    const token = header.split("Bearer ")[1]?.trim();
     const decoded = await auth.verifyIdToken(token);
     const uid = decoded.uid;
 
-    const { 
-      firstName, 
-      lastName, 
-      email, 
-      phone, 
-      idNumber, 
-      clientId = "1234" // Default Sacco ID if not provided
-    } = req.body;
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const clinicName = String(body.clinicName || "").trim();
+    const address = String(body.address || "").trim();
+    const phoneNo = String(body.phoneNo || "").trim();
+    const regNo = String(body.regNo || "").trim();
+    const adminName = String(body.name || body.adminName || clinicName).trim();
+    const email = String(body.email || decoded.email || "").trim().toLowerCase();
+    const planId = PLAN_PRICES[body.planId] ? body.planId : "starter";
 
-    const batch = firestore.batch();
+    if (!clinicName || !address || !phoneNo || !regNo || !email) {
+      return res.status(400).json({
+        message: "clinicName, address, phoneNo, regNo, and email are required",
+      });
+    }
 
-    // 1. Reference to the Global User (For Login & Auth mapping)
+    const expectedAmount = PLAN_PRICES[planId];
+    const now = FieldValue.serverTimestamp();
     const userRef = firestore.collection("users").doc(uid);
-    
-    // 2. Reference to the Member Profile (Inside the Sacco hierarchy)
-    // Path: members/1234/members/uid
-    const memberRef = firestore
-      .collection("members")
-      .doc(clientId)
-      .collection("members")
-      .doc(uid);
 
-    // --- A. SET GLOBAL USER DATA ---
-    batch.set(userRef, {
-      uid,
-      email,
-      fullName: `${firstName} ${lastName}`,
-      role: "MEMBER",
-      clientId: clientId, // Links them to their Sacco
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
-    });
+    // Everything using `tx` MUST live inside this callback
+    const result = await firestore.runTransaction(async (tx) => {
+      const existingUser = await tx.get(userRef);
+      if (existingUser.exists) {
+        const existing = existingUser.data() || {};
+        return {
+          alreadyExists: true,
+          role: existing.role || "Admin",
+          clientId: existing.clientId,
+          facility: existing.facility || existing.clinicName || "",
+          name: existing.name || existing.fullName || "",
+          subscriptionStatus: existing.subscriptionStatus || "PENDING_PAYMENT",
+        };
+      }
 
-    // --- B. SET MEMBER PROFILE DATA ---
-    batch.set(memberRef, {
-      personal: {
-        firstName,
-        lastName,
+      const generatedId = await allocateClinicId(tx);
+      const clinicDocId = toClinicDocId(generatedId); // "migad_26_2001"
+      const clinicRef = firestore.collection("facility").doc(clinicDocId);
+
+      tx.set(clinicRef, {
+        clientId: generatedId, // "migad/26/2001"
+        clinicDocId,
+        clinicName,
+        address,
+        phoneNo,
+        regNo,
         email,
-        phone,
-        idNumber,
-      },
-      sacco: {
-        sharesAmount: 0,
-        savingsAmount: 0,
-        memberNumber: '', // Auto-gen member number
+        planId,
+        subscriptionAmount: expectedAmount,
+        subscriptionStatus: "PENDING_PAYMENT",
+        status: "PENDING_PAYMENT",
+        ownerUid: uid,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      tx.set(userRef, {
+        uid,
+        email,
+        name: adminName,
+        fullName: adminName,
+        role: "Admin",
+        clientId: generatedId,
+        clinicDocId,
+        facility: clinicName,
+        phoneNo,
+        regNo,
+        subscriptionStatus: "PENDING_PAYMENT",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      tx.set(clinicRef.collection("staff").doc(uid), {
+        uid,
+        email,
+        name: adminName,
+        role: "Admin",
+        phoneNo,
         status: "ACTIVE",
-        joinedAt: admin.firestore.FieldValue.serverTimestamp()
-      },
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
+        joinedAt: now,
+      });
+
+      return {
+        alreadyExists: false,
+        role: "Admin",
+        clientId: generatedId,
+        facility: clinicName,
+        name: adminName,
+        subscriptionStatus: "PENDING_PAYMENT",
+      };
     });
 
-    await batch.commit();
-
-    res.status(200).json({ 
-      success: true, 
-      message: "Onboarding complete",
-      memberId: uid 
+    return res.status(result.alreadyExists ? 200 : 201).json({
+      success: true,
+      message: result.alreadyExists
+        ? "Account already onboarded"
+        : "Clinic created. Complete payment to unlock the dashboard.",
+      role: result.role,
+      clientId: result.clientId,
+      facility: result.facility,
+      name: result.name,
+      subscriptionStatus: result.subscriptionStatus,
     });
-
   } catch (err) {
-    //console.error("Onboarding Error:", err);
-    res.status(500).json({ message: "Onboarding failed", error: err.message });
+    return res.status(500).json({
+      message: err.message || "Onboarding failed",
+      error: err.message,
+    });
   }
 }
-
-
-export const verifySession = async (req, res) => {
-    const clientId = req.headers["x-client-id"];
-    const authHeader = req.headers["authorization"];
-
-    if (!clientId || !authHeader || !authHeader.startsWith("Bearer ")) {
-        res.status(401).json({ message: "Security headers missing or malformed" });
-        return null;
-    }
-
-    try {
-        const token = authHeader.split("Bearer ")[1];
-        const decodedToken = await auth.verifyIdToken(token);
-
-        // --- NEW: CROSS-CHECK WITH FIRESTORE ---
-        const userDoc = await firestore.collection("users").doc(decodedToken.uid).get();
-        
-        if (!userDoc.exists) {
-            res.status(403).json({ message: "User profile not found" });
-            return null;
-        }
-
-        const userData = userDoc.data();
-
-        // 1. Ensure the user is trying to access THEIR school, not someone else's
-        if (userData.clientId !== clientId) {
-            res.status(403).json({ message: "Unauthorized: we got you Intruder" });
-            return null;
-        }
-
-        // 2. Return full info so your API knows the user's role too
-        return {
-            uid: decodedToken.uid,
-            clientId: clientId,
-            role: userData.role, // "admin", "member", "guarantor", "staff"
-            name: userData.name
-        };
-
-    } catch (err) {
-        res.status(401).json({ message: "Invalid or expired session" });
-        return null;
-    }
-};
-
-export const requirePin = async (req, res, next) => {
-    const { uid } = req.user;
-
-    const userDoc = await firestore.collection("users").doc(uid).get();
-    if (!userDoc.exists) {
-        return res.status(403).json({ message: "User not found" });
-    }
-
-    const { pinVerifiedAt } = userDoc.data();
-
-    if (!pinVerifiedAt) {
-        return res.status(403).json({
-            message: "PIN verification required",
-            requirePin: true
-        });
-    }
-
-    const diffMinutes =
-        (Date.now() - pinVerifiedAt.toDate().getTime()) / 60000;
-
-    if (diffMinutes > 15) {
-        return res.status(403).json({
-            message: "PIN expired",
-            requirePin: true
-        });
-    }
-
-    next();
-};

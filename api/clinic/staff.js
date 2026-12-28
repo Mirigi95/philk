@@ -1,4 +1,4 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { firestore } from "../_utilis/firebaseAdmin.js";
 import { verifySession } from "../auth/verify.js";
 
@@ -434,7 +434,7 @@ export default async function handler(req, res) {
           return res.status(400).json({ message: "Invalid discount." });
         }
 
-        const saleRef = firestore.collection("pharmacy_sales").doc();
+        const saleRef = firestore.collection("facility").doc(clientId).collection("pharmacy_sales").doc();
 
         try {
           const saleRecord = await firestore.runTransaction(async (tx) => {
@@ -568,6 +568,187 @@ export default async function handler(req, res) {
               : "Checkout failed.",
           });
         }
+      }
+
+      case "list_sales": {
+        if (req.method !== "GET") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+    
+        if (!clientId) {
+          return res.status(400).json({ message: "Facility/client scope is required." });
+        }
+
+        const startDate = req.query?.startDate ? new Date(String(req.query.startDate)) : null;
+        const endDate = req.query?.endDate ? new Date(String(req.query.endDate)) : null;
+        const paymentMethod = req.query?.paymentMethod && req.query.paymentMethod !== "ALL"
+          ? String(req.query.paymentMethod)
+          : null;
+
+        let query = firestore.collection("facility").doc(clientId)
+          .collection("pharmacy_sales")
+          .where("clientId", "==", clientId);
+
+        if (startDate && !Number.isNaN(startDate.getTime())) {
+          query = query.where(
+            "createdAt",
+            ">=",
+            Timestamp.fromDate(startDate)
+          );
+        }
+        if (endDate && !Number.isNaN(endDate.getTime())) {
+          query = query.where(
+            "createdAt",
+            "<=",
+            Timestamp.fromDate(endDate)
+          );
+        }
+
+        const snap = await query.orderBy("createdAt", "desc").limit(500).get();
+
+        const sales = snap.docs
+          .map((doc) => {
+            const data = doc.data() || {};
+            const createdIso = data.createdAt?.toDate
+              ? data.createdAt.toDate().toISOString()
+              : data.createdAt || null;
+            return {
+              id: doc.id,
+              ...data,
+              createdAt: createdIso,
+            };
+          })
+          .filter((row) => (paymentMethod ? row.paymentMethod === paymentMethod : true));
+
+        const summary = sales.reduce(
+          (acc, row) => {
+            const total = Number(row.total) || 0;
+            const vat = Number(row.vat) || 0;
+            const discount = Number(row.discount) || 0;
+            const method = row.paymentMethod || "Other";
+
+            acc.count += 1;
+            acc.grossSales += total;
+            acc.vatTotal += vat;
+            acc.discountTotal += discount;
+            acc.byMethod[method] = Number(((acc.byMethod[method] || 0) + total).toFixed(2));
+            return acc;
+          },
+          { count: 0, grossSales: 0, vatTotal: 0, discountTotal: 0, byMethod: {} }
+        );
+
+        return res.status(200).json({
+          sales,
+          summary: {
+            ...summary,
+            grossSales: Number(summary.grossSales.toFixed(2)),
+            vatTotal: Number(summary.vatTotal.toFixed(2)),
+            discountTotal: Number(summary.discountTotal.toFixed(2)),
+          },
+        });
+      }
+
+      case "close_of_day": {
+        if (req.method !== "POST") {
+          return res.status(405).json({ message: "Method not allowed." });
+        }
+
+        //const body = req.body && typeof req.body === "object" ? req.body : {};
+       console.log(clientId); 
+          
+        if (!clientId) {
+          return res.status(400).json({ message: "Facility/client scope is required." });
+        }
+
+        // Expect YYYY-MM-DD in local clinic date (e.g. 2026-12-28)
+        const dateKey = String(body.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+        const startOfDay = new Date(`${dateKey}T00:00:00.000Z`);
+        const endOfDay = new Date(`${dateKey}T23:59:59.999Z`);
+
+        if (Number.isNaN(startOfDay.getTime())) {
+          return res.status(400).json({ message: "Invalid date format (use YYYY-MM-DD)." });
+        }
+
+        const reportId = `${clientId}_${dateKey}`;
+        const reportRef = firestore.collection("facility").doc(clientId).collection("pharmacy_z_reports").doc(reportId);
+
+        const existing = await reportRef.get();
+        if (existing.exists && !body.forceReclose) {
+          return res.status(409).json({
+            message: `Close-of-day already recorded for ${dateKey}.`,
+            report: { id: existing.id, ...existing.data() },
+          });
+        }
+
+        const snap = await firestore.collection("facility").doc(clientId)
+          .collection("pharmacy_sales")
+          .where("clientId", "==", clientId)
+          .where("createdAt", ">=", Timestamp.fromDate(startOfDay))
+          .where("createdAt", "<=", Timestamp.fromDate(endOfDay))
+          .get();
+
+        const breakdown = {
+          "M-Pesa": 0,
+          Cash: 0,
+          "Insurance / SHA": 0,
+          Card: 0,
+          Other: 0,
+        };
+
+        let subtotal = 0;
+        let vatTotal = 0;
+        let discountTotal = 0;
+        let grandTotal = 0;
+
+        for (const doc of snap.docs) {
+          const s = doc.data() || {};
+          const method = Object.prototype.hasOwnProperty.call(breakdown, s.paymentMethod)
+            ? s.paymentMethod
+            : "Other";
+          const total = Number(s.total) || 0;
+          breakdown[method] += total;
+          subtotal += Number(s.subtotal) || 0;
+          vatTotal += Number(s.vat) || 0;
+          discountTotal += Number(s.discount) || 0;
+          grandTotal += total;
+        }
+
+        const countedCash =
+          body.countedCash !== undefined && body.countedCash !== ""
+            ? Number(body.countedCash)
+            : null;
+        const cashVariance =
+          countedCash !== null && !Number.isNaN(countedCash)
+            ? Number((countedCash - breakdown.Cash).toFixed(2))
+            : null;
+
+        const reportDoc = {
+          reportId,
+          clientId,
+          date: dateKey,
+          txCount: snap.size,
+          subtotal: Number(subtotal.toFixed(2)),
+          vatTotal: Number(vatTotal.toFixed(2)),
+          discountTotal: Number(discountTotal.toFixed(2)),
+          grandTotal: Number(grandTotal.toFixed(2)),
+          breakdown: Object.fromEntries(
+            Object.entries(breakdown).map(([k, v]) => [k, Number(v.toFixed(2))])
+          ),
+          countedCash,
+          cashVariance,
+          notes: body.notes ? String(body.notes).trim() : "",
+          closedBy: req.user?.email || req.user?.uid || "system",
+          closedAt: FieldValue.serverTimestamp(),
+        };
+
+        await reportRef.set(reportDoc, { merge: true });
+
+        return res.status(201).json({
+          id: reportRef.id,
+          report: reportDoc,
+          message: `Close-of-day Z-report saved for ${dateKey}.`,
+        });
       }
 
       default:

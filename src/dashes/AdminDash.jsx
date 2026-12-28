@@ -27,6 +27,9 @@ import {
   Smile,
   HeartPulse,
   Receipt,
+  StoreIcon,
+  File,
+  GraphHub,
 } from "lucide-react";
 import { ThemeSwitch } from "../ThemeSwitch";
 import AppointmentForm from "../front/NewAppointment";
@@ -139,9 +142,21 @@ const DEPARTMENT_NAV = [
         departments: [DEPARTMENTS.PHARMACY],
       },
        {
-        label: "Add Stock",
-        route: "/addStock",
-        icon: Pill,
+        label: "Sales Point",
+        route: "/pos",
+        icon: StoreIcon,
+        departments: [DEPARTMENTS.PHARMACY],
+      },
+      {
+        label: "Inventory",
+        route: "/stock",
+        icon: File,
+        departments: [DEPARTMENTS.PHARMACY],
+      },
+       {
+        label: "Sales",
+        route: "/sales",
+        icon: GraphHub,
         departments: [DEPARTMENTS.PHARMACY],
       },
     ],

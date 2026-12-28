@@ -20,7 +20,11 @@ import Prescription from './front/Prescription';
 import LabResults from './front/LabResults';
 import Staff from './front/Staff.jsx';
 import NotFound from './NotFound.jsx';
-import PharmacyStockPOS from './forms/StockForm.jsx';
+import PharmacyStockPOS from './front/Pos.jsx';
+import PharmacyPOS from './front/Pos.jsx';
+import PharmacyStock from './front/Pharmacy.jsx';
+import PharmacySales from './front/PharmacySales.jsx';
+import Signup from './front/JoinUs.jsx';
 
 function AppContent() {
   useAutoLogout(15);
@@ -28,6 +32,7 @@ function AppContent() {
     <Routes>
       
       <Route path="/login" element={<Login />} />
+       <Route path="/onboard" element={<Signup />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<AdminDashboard />}>
@@ -42,7 +47,9 @@ function AppContent() {
           <Route path='labtest' element={<PatientLabTests />} />
           <Route path='labresult' element={<LabResults />} />
           <Route path='prescription' element={<Prescription />} />
-          <Route path='addStock' element={<PharmacyStockPOS />} />
+          <Route path='stock' element={<PharmacyStock />}  />
+          <Route path='pos' element={<PharmacyPOS />} />
+          <Route path='sales' element={<PharmacySales />} />
           <Route path='staff' element={<Staff />} />
           <Route path='*' element={<NotFound />} />
         </Route>
