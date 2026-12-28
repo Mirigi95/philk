@@ -120,7 +120,8 @@ export default async function handler(req, res) {
         };
 
         // 1. Save consultation using the appointmentId as the exact document ID
-        const consultationRef = treatmentCollection.doc(appointmentId);
+        const docId = appointmentId.replace(/\//g, "-");
+        const consultationRef = treatmentCollection.doc(docId);
         await consultationRef.set(consultationDoc);
 
         // 2. Instantly update the appointment status to "completed" using the exact doc ID

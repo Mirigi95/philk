@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { FlaskConical, Search, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
 import api from "../services/api";
 import LabOrdersTable from "../forms/LabOrdersTable";
-import RecordResultModal from "../forms/RecordResultModal";
+import RecordResultModal from "../forms/RecordResultModal.jsx";
 
 const PatientLabTests = () => {
   const [labOrders, setLabOrders] = useState([]);
