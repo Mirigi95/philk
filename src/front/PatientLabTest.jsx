@@ -17,7 +17,7 @@ const PatientLabTests = () => {
 
   const fetchLabOrders = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setError(""); 
     try {
       const token =
         localStorage.getItem("token") || sessionStorage.getItem("token");
