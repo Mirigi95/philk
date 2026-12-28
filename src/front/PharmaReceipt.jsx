@@ -115,7 +115,7 @@ const ReceiptModal = ({
 
         {/* Scrollable paper preview */}
         <div className="flex-1 overflow-y-auto bg-slate-200 dark:bg-slate-950 px-5 py-5">
-          <div className="mx-auto w-[302px] max-w-full drop-shadow-lg">
+          <div className="mx-auto w-75.5 max-w-full drop-shadow-lg">
             <div style={zigzag("top")} className="bg-transparent" />
 
             {/* ===== Printable receipt (always light, like real paper) ===== */}
@@ -160,7 +160,7 @@ const ReceiptModal = ({
                 {items.length === 0 && <div className="text-center">No items</div>}
                 {items.map((row, idx) => (
                   <div key={row.id || row.stockId || idx}>
-                    <div className="font-semibold break-words">{row.name}</div>
+                    <div className="font-semibold wrap-break-word">{row.name}</div>
                     <div className="flex justify-between text-neutral-700">
                       <span>
                         {row.qty} × {num(row.unitPrice)}

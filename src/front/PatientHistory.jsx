@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useReactToPrint } from "react-to-print";
 import {
   ChevronLeft,
@@ -319,7 +319,7 @@ const PatientTreatmentHistory = ({ selectedConsultation = null, onBack }) => {
             >
               <ChevronLeft size={14} /> Previous
             </button>
-            <span className="text-xs text-slate-600 dark:text-slate-300 min-w-[96px] text-center tabular-nums">
+            <span className="text-xs text-slate-600 dark:text-slate-300 min-w-24 text-center tabular-nums">
               {total === 0
                 ? "No visits"
                 : viewMode === "single"
