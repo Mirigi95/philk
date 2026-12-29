@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import api from "../services/api";
+import { toast } from "react-toastify";
 
 const INITIAL_FORM = {
   clientId: "",
@@ -124,7 +125,7 @@ const NewClient = ({ onCancel, onSuccess }) => {
     setError("");
     setSuccessMsg("");
 
-    if (!formData.clientId.trim() || !formData.fullName.trim()) {
+    if ( !formData.fullName.trim()) {
       setError("Client ID and Full Name are required.");
       return;
     }
@@ -162,16 +163,12 @@ const NewClient = ({ onCancel, onSuccess }) => {
     };
 
     try {
-      const token =
-        localStorage.getItem("token") || sessionStorage.getItem("token");
-
-      const response = await api.post("/clinic/clients", payload, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      const response = await api.post("/clinic/clients", payload);
 
       const result = response.data;
       setSuccessMsg("Client record saved successfully!");
-      onSuccess?.(result.client || result);
+      onSuccess?.(result.client.clientId || result);
+      toast.success(successMsg)
       setFormData(INITIAL_FORM);
     } catch (err) {
       const message =
@@ -244,10 +241,10 @@ const NewClient = ({ onCancel, onSuccess }) => {
                 id="client-id"
                 type="text"
                 name="clientId"
-                placeholder="e.g. PHIL/25/004"
+                placeholder="e.g. 26/004"
                 value={formData.clientId}
                 onChange={handleChange}
-                required
+                //required
                 className={inputCls}
               />
             </div>
@@ -260,7 +257,7 @@ const NewClient = ({ onCancel, onSuccess }) => {
                 id="client-name"
                 type="text"
                 name="fullName"
-                placeholder="e.g. PHILEMON NYAKUNDI"
+                placeholder="e.g. Dan made it"
                 value={formData.fullName}
                 onChange={handleChange}
                 required
@@ -277,7 +274,7 @@ const NewClient = ({ onCancel, onSuccess }) => {
                 id="client-id-no"
                 type="text"
                 name="idNo"
-                placeholder={isMinorEffective ? "Optional for minor" : "e.g. 36714489"}
+                placeholder={isMinorEffective ? "Optional for minor" : "e.g. 12345678"}
                 value={formData.idNo}
                 onChange={handleChange}
                 required={!isMinorEffective}
@@ -298,7 +295,7 @@ const NewClient = ({ onCancel, onSuccess }) => {
                   id="client-phone"
                   type="tel"
                   name="phone"
-                  placeholder="0740875749"
+                  placeholder="0724899116"
                   value={formData.phone}
                   onChange={handleChange}
                   className={iconInputCls}

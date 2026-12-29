@@ -26,9 +26,9 @@ export default async function handler(req, res) {
     const userData = userDoc.data();
 
     // Security check: Ensure clientId exists
-    if (!userData?.clientId) {
+    if (!userData?.clientId || !userData.active) {
       console.error("Missing clientId for user:", decoded.uid);
-      return res.status(403).json({ message: "User is not assigned to a sacco" });
+      return res.status(403).json({ message: "Sorry, Contact Your Admin" });
     }
 
     // Return authenticated payload matching your user schema

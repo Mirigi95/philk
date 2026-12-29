@@ -40,7 +40,7 @@ const ChargesManager = ({
         (async () => {
             try {
                 const res = await api.get("/clinic/staff", {
-                    params: { type: "list_service" }
+                    params: { type: "list_service", label: type }
                 });
                 const list = Array.isArray(res.data)
                     ? res.data
@@ -81,7 +81,8 @@ const ChargesManager = ({
             ? items.filter(
                 (i) =>
                     (i.name || "").toLowerCase().includes(q) ||
-                    (i.category || "").toLowerCase().includes(q)
+                    (i.category || "").toLowerCase().includes(q) ||
+                    (i.type || "").toLowerCase().includes(type)
             )
             : items;
         return [...list].sort((a, b) => (a.name || "").localeCompare(b.name || ""));

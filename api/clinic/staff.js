@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   if (!session) return; // verifySession handles 401
 
   const clientId = session.clientId;
-  const facility = session.facility;
+  const facility = session.facility || "";
   const actor = session.name || "System";
   const role = session.role.toLowerCase();
 
@@ -35,9 +35,8 @@ export default async function handler(req, res) {
   try {
     // Created inside the handler so a bad import/init can't break module load.
     const staffCollection = firestore.collection("users");
-    const ourInfo = firestore.collection("facility").doc(clientId);
-    const serviceFee = firestore.collection("facility").doc(clientId).collection("service_Fee");
-    const labFees = firestore.collection("facility").doc(clientId).collection("lab_Fee");
+    const staffInfo = firestore.collection("facility").doc(clientId).collection("staff");
+
 
     switch (action) {
       case "my_staff": {
@@ -54,7 +53,7 @@ export default async function handler(req, res) {
       }
       // ───────────────────────── ADD ─────────────────────────
       case "add_staff": {
-        const { uid, email, displayName, staffRole = "staff", phone } = body;
+        const { uid, email, displayName, staffRole = "staff", department, phone } = body;
 
         if (!isNonEmptyString(uid) || !isNonEmptyString(email) || !isNonEmptyString(displayName)) {
           return res.status(400).json({ error: "uid, email, and displayName are required." });
@@ -72,6 +71,7 @@ export default async function handler(req, res) {
           email: email.trim().toLowerCase(),
           displayName: displayName.trim(),
           role: staffRole,
+          department: department,
           phone: isNonEmptyString(phone) ? phone.trim() : null,
           active: true,
           createdBy: actor,
@@ -80,9 +80,13 @@ export default async function handler(req, res) {
           updatedAt: now,
         };
 
+        const batch = firestore.batch();
+        batch.create(staffCollection.doc(uid), staffDoc);
+        batch.create(staffInfo.doc(uid), staffDoc);
+
         try {
-          // create() fails if the doc exists, so one tenant can't overwrite another's record.
-          await staffCollection.doc(uid).create(staffDoc);
+          // create() fails if either doc exists, and then nothing is written
+          await batch.commit();
         } catch (err) {
           if (err?.code === FIRESTORE_ALREADY_EXISTS) {
             return res.status(409).json({ error: "A staff record for this user already exists." });
@@ -872,7 +876,8 @@ export default async function handler(req, res) {
           return res.status(405).json({ message: "Method not allowed." });
         }
 
-        const type = req.query?.label || "service_charges";
+        const type = String(req.query?.label || "service_charges").toLocaleLowerCase();
+        console.log(type);
 
 
         const category = String(req.query?.category || "").trim();
@@ -881,7 +886,9 @@ export default async function handler(req, res) {
 
         let query = firestore.collection("facility").doc(clientId).collection("service_fee");
 
-
+        if (type) {
+          query = query.where("type", "==", type);
+        }
         if (activeOnly) {
           query = query.where("active", "==", true);
         }

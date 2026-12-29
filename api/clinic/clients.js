@@ -1,15 +1,40 @@
+import { FieldValue } from "firebase-admin/firestore";
 import { firestore } from "../_utilis/firebaseAdmin.js";
 import { verifySession } from "../auth/verify.js";
+
+
+// Generates the next sequential client id, e.g. CL-0001, CL-0002...
+async function nextClientId(clientsCollection) {
+  const facilityRef = clientsCollection.parent; // facility/{clientId}
+  const counterRef = facilityRef.collection("counters").doc("clients");
+
+  return firestore.runTransaction(async (tx) => {
+    const snap = await tx.get(counterRef);
+    const current = snap.exists ? Number(snap.data()?.clientSeq) || 0 : 0;
+    const next = current + 1;
+
+    tx.set(
+      counterRef,
+      {
+        clientSeq: next,
+        updatedAt:   FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    return `CL-${String(next).padStart(4, "0")}`;
+  });
+}
 
 export default async function handler(req, res) {
   // 1. Authenticate & extract session info
   const session = await verifySession(req, res);
-  
+
   if (!session) return; // verifySession manages 401 response if missing/invalid
 
   const tenantId = session.clientId; // Fixed typo: clientId instead of clientsId
   const createdBy = session.name || "System";
- // console.log("used id", tenantId);
+  // console.log("used id", tenantId);
 
   const { method } = req;
 
@@ -24,6 +49,7 @@ export default async function handler(req, res) {
     case "GET": {
       try {
         const snapshot = await clientsCollection.orderBy("createdAt", "desc").get();
+     //   const docList = await firestore.collection("facility").doc(tenantId).collection("staff").where()
         const clients = snapshot.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
@@ -34,7 +60,7 @@ export default async function handler(req, res) {
       }
     }
 
-    // CREATE NEW CLIENT
+   // CREATE NEW CLIENT
     case "POST": {
       try {
         const {
@@ -51,38 +77,58 @@ export default async function handler(req, res) {
           pulse,
           respiratoryRate,
           temperature,
-        } = req.body;
+        } = req.body || {};
+        
 
-        if (!clientId || !fullName || !idNo) {
-          return res.status(400).json({ message: "clientId, fullName, and idNo are required." });
+        const cleanName = String(fullName || "").trim();
+        const cleanIdNo = String(idNo || "").trim();
+
+        if (!cleanName || !cleanIdNo) {
+          return res
+            .status(400)
+            .json({ message: "fullName and idNo are required." });
         }
 
+        const generatedClientId = String(
+          await nextClientId(clientsCollection)
+        ).trim();
+
         // Sanitize document ID replacing slashes to avoid nested path errors
-        const docId = clientId.replace(/\//g, "-");
+        const docId = generatedClientId.replace(/\//g, "-");
+       
 
         const newClient = {
-          clientId,
-          fullName,
-          idNo,
-          phone: phone || "",
-          address: address || "",
+          id: docId,
+          clientId: generatedClientId,
+          facilityId: tenantId,
+          fullName: cleanName,
+          idNo: cleanIdNo,
+          phone: String(phone || "").trim(),
+          address: String(address || "").trim(),
           dob: dob || "",
-          age: age || "",
+          age: age ?? "",
           bloodPressure: bloodPressure || "",
           oxygenSaturation: oxygenSaturation || "",
-          painLevel: painLevel || "0",
+          painLevel: painLevel ?? "0",
           pulse: pulse || "",
           respiratoryRate: respiratoryRate || "",
           temperature: temperature || "",
           createdBy,
           createdAt: new Date().toISOString(),
         };
+console.log("dec", docId);
+        await clientsCollection.doc(generatedClientId).set(newClient);
 
-        await clientsCollection.doc(docId).set(newClient);
-
-        return res.status(201).json({ message: "Client created successfully", client: newClient });
+        return res.status(201).json({
+          message: "Client created successfully",
+          client: newClient,
+        });
       } catch (error) {
-        return res.status(500).json({ message: "Failed to create client", error: error.message });
+        console.log(error);
+        return res.status(500).json({
+          message: "Failed to create client",
+          error: error.message,
+        });
       }
     }
 

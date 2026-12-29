@@ -3,6 +3,22 @@ import { verifySession } from "../auth/verify.js";
 
 const UPDATABLE_FIELDS = ["clientName", "appointmentDate", "doctorName", "notes", "status"];
 const MAX_LIST = 500;
+const CLINIC_TZ = "Africa/Nairobi"; // "today" is judged in the clinic's timezone, not the server's
+const STATUSES = ["Scheduled", "Completed", "Cancelled"];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Case-insensitive match to the canonical status, or null if unknown
+const normalizeStatus = (s) =>
+  STATUSES.find((x) => x.toLowerCase() === String(s ?? "").trim().toLowerCase()) || null;
+
+const todayInClinicTz = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: CLINIC_TZ }); // YYYY-MM-DD
+
+const addDays = (ymd, days) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+};
 
 // MM/YY from an appointment date. Reads ISO strings directly so the month
 // doesn't shift with the server's timezone; falls back to Date parsing.
@@ -47,14 +63,58 @@ export default async function handler(req, res) {
     switch (method) {
       // ───────────── READ ─────────────
       case "GET": {
-        let q = apptsCollection;
-        const { clientId, status } = req.query || {};
-        if (typeof clientId === "string" && clientId) q = q.where("clientId", "==", clientId);
-        if (typeof status === "string" && status) q = q.where("status", "==", status);
+        const { clientId, status, scope, date } = req.query || {};
 
-        // NOTE: combining where() with orderBy("createdAt") needs a composite
-        // index in Firestore; the console error link will create it.
-        const snapshot = await q.orderBy("createdAt", "desc").limit(MAX_LIST).get();
+        let q = apptsCollection;
+        if (typeof clientId === "string" && clientId) q = q.where("clientId", "==", clientId);
+        if (typeof status === "string" && status) {
+          const st = normalizeStatus(status);
+          if (!st) return res.status(400).json({ message: `status must be one of: ${STATUSES.join(", ")}.` });
+          q = q.where("status", "==", st);
+        }
+
+        // Date filtering and ordering happen in Firestore, so the limit can't cut off
+        // an older booking that is due today. appointmentDate is an ISO string, so
+        // string ranges sort chronologically.
+        //   ?scope=today | upcoming | past      (relative to today in the clinic's timezone)
+        //   ?date=YYYY-MM-DD                    (one specific day)
+        // With neither, the original behaviour applies (newest created first).
+        let dayStart = null;
+        let dayEnd = null; // exclusive
+        let direction = "asc";
+
+        if (date !== undefined) {
+          if (typeof date !== "string" || !DATE_RE.test(date)) {
+            return res.status(400).json({ message: "date must be YYYY-MM-DD." });
+          }
+          dayStart = date;
+          dayEnd = addDays(date, 1);
+        } else if (scope !== undefined) {
+          const today = todayInClinicTz();
+          if (scope === "today") {
+            dayStart = today;
+            dayEnd = addDays(today, 1);
+          } else if (scope === "upcoming") {
+            dayStart = addDays(today, 1);
+          } else if (scope === "past") {
+            dayEnd = today;
+            direction = "desc";
+          } else {
+            return res.status(400).json({ message: "scope must be today, upcoming or past." });
+          }
+        }
+
+        if (dayStart || dayEnd) {
+          if (dayStart) q = q.where("appointmentDate", ">=", dayStart);
+          if (dayEnd) q = q.where("appointmentDate", "<", dayEnd);
+          q = q.orderBy("appointmentDate", direction);
+        } else {
+          q = q.orderBy("createdAt", "desc");
+        }
+
+        // NOTE: combining filters with orderBy needs a composite index in Firestore;
+        // the console error link will create it.
+        const snapshot = await q.limit(MAX_LIST).get();
         const appointments = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
 
         return res.status(200).json(appointments);
@@ -71,6 +131,11 @@ export default async function handler(req, res) {
         const mmYY = getMMYY(appointmentDate);
         if (!mmYY) {
           return res.status(400).json({ message: "appointmentDate is not a valid date." });
+        }
+
+        const initialStatus = status === undefined || status === "" ? "Scheduled" : normalizeStatus(status);
+        if (!initialStatus) {
+          return res.status(400).json({ message: `status must be one of: ${STATUSES.join(", ")}.` });
         }
 
         // Transaction keeps concurrent creates from sharing a sequence number
@@ -91,7 +156,7 @@ export default async function handler(req, res) {
             appointmentDate,
             doctorName: doctorName || session.name || "",
             notes: notes || "",
-            status: status || "Scheduled",
+            status: initialStatus,
             createdBy,
             createdAt: new Date().toISOString(),
           };
@@ -131,6 +196,14 @@ export default async function handler(req, res) {
 
         if (updates.appointmentDate !== undefined && !getMMYY(updates.appointmentDate)) {
           return res.status(400).json({ message: "appointmentDate is not a valid date." });
+        }
+
+        if (updates.status !== undefined) {
+          const st = normalizeStatus(updates.status);
+          if (!st) {
+            return res.status(400).json({ message: `status must be one of: ${STATUSES.join(", ")}.` });
+          }
+          updates.status = st;
         }
 
         const apptRef = apptsCollection.doc(id);

@@ -2,6 +2,25 @@ import { firestore } from "../_utilis/firebaseAdmin.js";
 import { verifySession } from "../auth/verify.js";
 import { FieldValue } from "firebase-admin/firestore";
 
+// Firestore treats "/" as a path separator, so an ID like "04/12/26" is saved as
+// facility/…/consultations/04 → subcollection 12 → document 26 (a nested path).
+// Always convert the human-readable ID to a slash-free document ID.
+const toDocId = (v) =>
+  String(v ?? "")
+    .trim()
+    .replace(/[\/\\]+/g, "-");
+
+const MIN_SEARCH_LENGTH = 5;
+
+// Kenyan numbers are stored in many shapes (0712…, 712…, +254 712…); build the likely variants.
+function phoneVariants(term) {
+  if (/[a-z]/i.test(term)) return []; // contains letters: not a phone number
+  const digits = term.replace(/\D/g, "");
+  if (digits.length < 9) return [];
+  const last9 = digits.slice(-9);
+  return [...new Set([term, digits, `0${last9}`, `254${last9}`, `+254${last9}`])];
+}
+
 export default async function handler(req, res) {
   const session = await verifySession(req, res);
   if (!session) return; // verifySession manages 401 response if missing/invalid
@@ -9,18 +28,16 @@ export default async function handler(req, res) {
   const tenantId = session.clientId;
   const createdBy = session.name || "System";
 
-  const { method } = req;
+  if (!tenantId) {
+    return res.status(403).json({ error: "User account is not assigned to a facility." });
+  }
 
-  // Firestore path scoped to the tenant/facility
-  const treatmentCollection = firestore
-    .collection("facility")
-    .doc(tenantId)
-    .collection("consultations");
-    
-  const appointCollection = firestore
-    .collection("facility")
-    .doc(tenantId)
-    .collection("appointments");
+  const { method } = req;
+  const body = req.body || {};
+
+  const facilityRef = firestore.collection("facility").doc(tenantId);
+  const treatmentCollection = facilityRef.collection("consultations");
+  const appointCollection = facilityRef.collection("appointments");
 
   switch (method) {
     case "POST": {
@@ -52,22 +69,49 @@ export default async function handler(req, res) {
           hasSocialHistory = false,
           socialHistory = "",
           vitalSigns = {},
-        } = req.body;
+        } = body;
 
-        // Basic Validation
         if (!chiefComplaint) {
           return res.status(400).json({
             error: "Missing required field: chiefComplaint is required.",
           });
         }
 
-        if (!appointmentId) {
+        // "04/12/26" -> "04-12-26" (single document, no nested path)
+        const docId = toDocId(appointmentId);
+        if (!docId) {
           return res.status(400).json({
             error: "Missing required field: appointmentId is required for direct linking.",
           });
         }
 
-        // Clean & Format Vital Signs Payload
+        let followUp = null;
+        if (followUpDate) {
+          followUp = new Date(followUpDate);
+          if (isNaN(followUp.getTime())) {
+            return res.status(400).json({ error: "followUpDate is not a valid date." });
+          }
+        }
+
+        const consultationRef = treatmentCollection.doc(docId);
+        const appointmentRef = appointCollection.doc(docId);
+
+        // The old code used set({ merge: true }) on the appointment, which silently
+        // created a ghost appointment when the ID didn't exist. Check first.
+        const [apptSnap, existingSnap] = await Promise.all([
+          appointmentRef.get(),
+          consultationRef.get(),
+        ]);
+
+        if (!apptSnap.exists) {
+          return res.status(404).json({ error: "Appointment not found in your facility." });
+        }
+        if (existingSnap.exists) {
+          return res
+            .status(409)
+            .json({ error: "A consultation already exists for this appointment." });
+        }
+
         const formattedVitalSigns = {
           bloodPressure: String(vitalSigns?.bloodPressure || ""),
           temperature: String(vitalSigns?.temperature || ""),
@@ -77,14 +121,13 @@ export default async function handler(req, res) {
           painLevel: String(vitalSigns?.painLevel || "0"),
         };
 
-        // Ensure tests is cleanly stored as an array of strings
         const formattedTests = Array.isArray(tests)
           ? tests.map((t) => String(t).trim()).filter(Boolean)
           : [];
 
-        // Construct document payload matching Firestore schema
-        const consultationDoc = {
-          appointmentId: String(appointmentId),
+        const consultationData = {
+          appointmentId: docId,
+          displayId: String(appointmentId).trim(), // original, e.g. "04/12/26"
           clientId: String(clientId),
           doctor: createdBy,
           chiefComplaint: String(chiefComplaint),
@@ -102,42 +145,38 @@ export default async function handler(req, res) {
           plan: String(plan),
           medications: String(medications),
           notes: String(notes),
-          followUpDate: followUpDate ? new Date(followUpDate) : null,
+          followUpDate: followUp,
 
-          // Allergy & History Flags
           hasAllergies: Boolean(hasAllergies),
-          allergies: Boolean(hasAllergies) ? String(allergies) : "",
+          allergies: hasAllergies ? String(allergies) : "",
           hasHistory: Boolean(hasHistory),
-          patientHistory: Boolean(hasHistory) ? String(patientHistory) : "",
-          familyHistory: Boolean(hasHistory) ? String(familyHistory) : "",
+          patientHistory: hasHistory ? String(patientHistory) : "",
+          familyHistory: hasHistory ? String(familyHistory) : "",
           hasSocialHistory: Boolean(hasSocialHistory),
-          socialHistory: Boolean(hasSocialHistory) ? String(socialHistory) : "",
+          socialHistory: hasSocialHistory ? String(socialHistory) : "",
 
-          // Nested Maps & System Timestamps
           vitalSigns: formattedVitalSigns,
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
         };
 
-        // 1. Save consultation using the appointmentId as the exact document ID
-        const docId = appointmentId.replace(/\//g, "-");
-        const consultationRef = treatmentCollection.doc(docId);
-        await consultationRef.set(consultationDoc);
+        // Both writes succeed or fail together
+        const batch = firestore.batch();
+        batch.set(consultationRef, {
+          ...consultationData,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        batch.update(appointmentRef, {
+          status: "completed",
+          consultationId: docId,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        await batch.commit();
 
-        // 2. Instantly update the appointment status to "completed" using the exact doc ID
-        await appointCollection.doc(appointmentId).set(
-          {
-            status: "completed",
-            consultationId: appointmentId,
-            updatedAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        );
-
+        // Return plain data (serverTimestamp sentinels can't be serialized to JSON)
         return res.status(201).json({
           message: "Consultation created and appointment completed successfully",
-          id: appointmentId,
-          data: consultationDoc,
+          id: docId,
+          data: consultationData,
         });
       } catch (error) {
         console.error("Error creating consultation:", error);
@@ -147,49 +186,98 @@ export default async function handler(req, res) {
 
     case "GET": {
       try {
-        const { appointmentId, clientId } = req.query;
+        const { appointmentId, clientId, q } = req.query || {};
 
-        // Fetch by appointmentId (Direct document reference lookup)
+        // Direct lookup by appointment (accepts "04/12/26" or "04-12-26")
         if (appointmentId) {
-          const docSnap = await treatmentCollection.doc(appointmentId).get();
+          const docId = toDocId(appointmentId);
+          const docSnap = await treatmentCollection.doc(docId).get();
 
           if (!docSnap.exists) {
             return res.status(404).json({ message: "No consultation record found for appointment" });
           }
 
-          return res.status(200).json({
-            id: docSnap.id,
-            ...docSnap.data(),
+          return res.status(200).json({ id: docSnap.id, ...docSnap.data() });
+        }
+
+        // Patient history by exact clientId (needs composite index: clientId + createdAt desc)
+        if (clientId) {
+          const snapshot = await treatmentCollection
+            .where("clientId", "==", String(clientId))
+            .orderBy("createdAt", "desc")
+            .limit(200)
+            .get();
+
+          return res.status(200).json(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+        }
+
+        // ── Search: exact phone number / client ID / national ID only ──
+        // There is deliberately no "list everything" fallback: patient records are
+        // only returned for a specific patient that staff identified.
+        const term = typeof q === "string" ? q.trim() : "";
+        if (term.length < MIN_SEARCH_LENGTH) {
+          return res.status(400).json({
+            message: `Enter at least ${MIN_SEARCH_LENGTH} characters: phone number, client ID or national ID.`,
           });
         }
 
-        // Fetch by clientId (Patient history view)
-        if (clientId) {
-          const snapshot = await treatmentCollection
-            .where("clientId", "==", clientId)
-            .orderBy("createdAt", "desc")
-            .get();
+        const clientsCol = facilityRef.collection("clients");
+        let matchedBy = null;
+        let clientDocs = [];
 
-          const records = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }));
+        const tryQuery = async (field, op, value, label) => {
+          if (clientDocs.length) return;
+          const snap = await clientsCol.where(field, op, value).limit(10).get();
+          if (!snap.empty) {
+            clientDocs = snap.docs;
+            matchedBy = label;
+          }
+        };
 
-          return res.status(200).json(records);
+        await tryQuery("clientId", "in", [...new Set([term, term.toUpperCase()])], "clientId");
+        const variants = phoneVariants(term);
+        if (variants.length) await tryQuery("phone", "in", variants, "phone");
+        await tryQuery("idNo", "==", term, "idNo");
+
+        // Audit trail: who searched, how it matched, how many hits. The search text itself is not stored.
+        try {
+          await facilityRef.collection("auditLogs").add({
+            action: "consultation_search",
+            by: createdBy,
+            matchedBy: matchedBy || "none",
+            matches: clientDocs.length,
+            at: new Date().toISOString(),
+          });
+        } catch (logErr) {
+          console.error("Audit log write failed:", logErr);
         }
 
-        // Fallback: Fetch recent consultations across facility
-        const snapshot = await treatmentCollection
-          .orderBy("createdAt", "desc")
-          .limit(50)
-          .get();
+        if (clientDocs.length === 0) {
+          return res.status(200).json({ matchedBy: null, clients: [], records: [] });
+        }
 
-        const records = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
+        const clients = clientDocs.map((d) => {
+          const c = d.data();
+          return {
+            clientId: c.clientId || d.id,
+            fullName: c.fullName || "",
+            phone: c.phone || "",
+            idNo: c.idNo || "",
+          };
+        });
 
-        return res.status(200).json(records);
+        const perClient = await Promise.all(
+          clients.map(async (c) => {
+            const snap = await treatmentCollection
+              .where("clientId", "==", c.clientId)
+              .orderBy("createdAt", "desc")
+              .limit(100)
+              .get();
+            return snap.docs.map((d) => ({ id: d.id, ...d.data(), patientName: c.fullName }));
+          })
+        );
+
+        return res.status(200).json({ matchedBy, clients, records: perClient.flat() });
       } catch (error) {
         console.error("Error fetching consultations:", error);
         return res.status(500).json({ error: "Failed to fetch consultation records" });

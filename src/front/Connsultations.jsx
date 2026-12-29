@@ -208,7 +208,7 @@ const ConsultationForm = ({ appointmentData, onCancel, onSuccess }) => {
         <div>
           <h2 className="text-xl font-bold text-teal-700 dark:text-teal-400 flex items-center gap-2">
             <Stethoscope className="text-blue-600 dark:text-blue-400" size={24} />
-            Clinical Consultation
+            Clinical Diagnosis
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Appointment ID:{" "}

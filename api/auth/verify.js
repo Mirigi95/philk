@@ -25,6 +25,7 @@ export async function verifySession(req, res) {
     }
 
     const userData = userDoc.data();
+    
 
     // Attach profile fields to returned session object
     return {

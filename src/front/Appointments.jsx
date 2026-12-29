@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Calendar,
   Clock,
@@ -17,12 +17,54 @@ import api from "../services/api";
 import AppointmentForm from "./NewAppointment";
 import ConsultationForm from "./Connsultations";
 
+// ---------- date helpers ----------
+const pad = (n) => String(n).padStart(2, "0");
+const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+// Date-only strings ("2026-12-29") are built as local dates so they don't shift by timezone.
+function parseApptDate(v) {
+  if (!v) return null;
+  if (typeof v === "string") {
+    const m = v.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  const d = v?.seconds ? new Date(v.seconds * 1000) : new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+const bucketOf = (date, todayKey) => {
+  if (!date) return "none";
+  const k = dateKey(date);
+  if (k === todayKey) return "today";
+  return k > todayKey ? "upcoming" : "past";
+};
+
+const BUCKET_RANK = { today: 0, upcoming: 1, past: 2, none: 3 };
+
+const BUCKET_TITLE = {
+  today: "Due today",
+  upcoming: "Upcoming",
+  past: "Past",
+  none: "No date",
+};
+
+const DATE_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "today", label: "Today" },
+  { id: "upcoming", label: "Upcoming" },
+  { id: "past", label: "Past" },
+];
+
+const isClosed = (status) => ["completed", "cancelled"].includes((status || "").toLowerCase());
+
 const Appointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState("all");
+  const [pickedDate, setPickedDate] = useState(() => dateKey(new Date())); // specific day (YYYY-MM-DD); overrides the chips
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
@@ -32,15 +74,17 @@ const Appointments = () => {
     setLoading(true);
     setError("");
     try {
-      const token =
-        localStorage.getItem("token") || sessionStorage.getItem("token");
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const response = await api.get("/clinic/appointments", { headers });
 
-      const data = response.data?.clients || response.data || [];
+      const params = {};
+      if (pickedDate) params.date = pickedDate;
+      else if (dateFilter !== "all") params.scope = dateFilter; // today | upcoming | past
+
+      const response = await api.get("/clinic/appointments", { params });
+
+      const data = response.data?.appointments || response.data?.clients || response.data || [];
       setAppointments(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to fetch client list.");
+      setError(err.response?.data?.message || "Failed to fetch appointments.");
     } finally {
       setLoading(false);
     }
@@ -55,22 +99,65 @@ const Appointments = () => {
     setIsConsultationOpen(true);
   };
 
-  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const closeConsultation = () => {
+    setIsConsultationOpen(false);
+    setSelectedAppointment(null);
+  };
 
-  const filteredAppointments = appointments.filter((appt) => {
-    const matchesSearch =
-      !normalizedSearch ||
-      appt.clientName?.toLowerCase().includes(normalizedSearch) ||
-      appt.clientId?.toLowerCase().includes(normalizedSearch) ||
-      appt.appointmentId?.toLowerCase().includes(normalizedSearch) ||
-      appt.doctorName?.toLowerCase().includes(normalizedSearch);
+  const todayKey = dateKey(new Date());
 
-    const status = (appt.status || "scheduled").toLowerCase();
-    const matchesStatus =
-      statusFilter === "ALL" || status === statusFilter.toLowerCase();
+  // 1) search + status, with each row's date bucket attached
+  const searchedRows = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return appointments
+      .filter((appt) => {
+        const matchesSearch =
+          !q ||
+          (appt.clientName || "").toLowerCase().includes(q) ||
+          (appt.clientId || "").toLowerCase().includes(q) ||
+          (appt.appointmentId || "").toLowerCase().includes(q) ||
+          (appt.displayId || "").toLowerCase().includes(q) ||
+          (appt.doctorName || "").toLowerCase().includes(q);
 
-    return matchesSearch && matchesStatus;
-  });
+        const status = (appt.status || "scheduled").toLowerCase();
+        const matchesStatus = statusFilter === "ALL" || status === statusFilter.toLowerCase();
+
+        return matchesSearch && matchesStatus;
+      })
+      .map((appt) => {
+        const date = parseApptDate(appt.appointmentDate);
+        return { appt, date, bucket: bucketOf(date, todayKey) };
+      });
+  }, [appointments, searchTerm, statusFilter, todayKey]);
+
+  // Counts shown on the date chips (respect search + status)
+  const counts = useMemo(() => {
+    const c = { all: searchedRows.length, today: 0, upcoming: 0, past: 0 };
+    searchedRows.forEach((r) => {
+      if (c[r.bucket] !== undefined) c[r.bucket] += 1;
+    });
+    return c;
+  }, [searchedRows]);
+
+  // 2) date filter, then 3) today first -> upcoming (soonest) -> past (most recent)
+  const rows = useMemo(() => {
+    let list = searchedRows;
+
+    if (pickedDate) {
+      list = list.filter((r) => r.date && dateKey(r.date) === pickedDate);
+    } else if (dateFilter !== "all") {
+      list = list.filter((r) => r.bucket === dateFilter);
+    }
+
+    return [...list].sort((a, b) => {
+      if (a.bucket !== b.bucket) return BUCKET_RANK[a.bucket] - BUCKET_RANK[b.bucket];
+      const ta = a.date ? a.date.getTime() : 0;
+      const tb = b.date ? b.date.getTime() : 0;
+      return a.bucket === "past" ? tb - ta : ta - tb;
+    });
+  }, [searchedRows, dateFilter, pickedDate]);
+
+  const showGroupHeaders = !pickedDate && dateFilter === "all";
 
   const getStatusBadge = (status) => {
     switch ((status || "").toLowerCase()) {
@@ -95,16 +182,25 @@ const Appointments = () => {
     }
   };
 
+  const hasActiveFilters = searchTerm || statusFilter !== "ALL" || dateFilter !== "all" || pickedDate;
+
+  const resetFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("ALL");
+    setDateFilter("all");
+    setPickedDate("");
+  };
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 text-slate-900 dark:text-slate-100">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">
-            Appointments Schedule
-          </h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Appointments Schedule</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">
-            Manage facility patient bookings and consultations
+            {counts.today > 0
+              ? `${counts.today} appointment${counts.today === 1 ? "" : "s"} due today`
+              : "Manage facility patient bookings and consultations"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -126,31 +222,87 @@ const Appointments = () => {
         </div>
       </div>
 
-      {/* Filters & Search */}
-      <div className="flex flex-col md:flex-row gap-4 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800">
-        <div className="relative flex-1">
-          <Search className="w-5 h-5 absolute left-3 top-2.5 text-gray-400 dark:text-slate-500" />
-          <input
-            type="text"
-            placeholder="Search by patient name, Client ID, or doctor..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-800/90 border border-gray-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 rounded-lg focus:ring-2 focus:ring-blue-500/40 focus:outline-none text-sm"
-          />
+      {/* Filters */}
+      <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 space-y-3">
+        <div className="flex flex-col md:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-5 h-5 absolute left-3 top-2.5 text-gray-400 dark:text-slate-500" />
+            <input
+              type="text"
+              placeholder="Search by patient name, Client ID, appointment ID or doctor..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-800/90 border border-gray-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 rounded-lg focus:ring-2 focus:ring-blue-500/40 focus:outline-none text-sm"
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm"
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="Scheduled">Scheduled</option>
-          <option value="Completed">Completed</option>
-          <option value="Cancelled">Cancelled</option>
-        </select>
+
+        {/* Date filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs font-medium w-fit">
+            {DATE_FILTERS.map((f) => {
+              const active = !pickedDate && dateFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setDateFilter(f.id);
+                    setPickedDate("");
+                  }}
+                  className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 cursor-pointer ${active
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                    }`}
+                >
+                  {f.label}
+                  <span
+                    className={`px-1.5 rounded-full text-[10px] tabular-nums ${f.id === "today" && counts.today > 0
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                      }`}
+                  >
+                    {counts[f.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="appt-date" className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Specific date
+            </label>
+            <input
+              id="appt-date"
+              type="date"
+              value={pickedDate}
+              onChange={(e) => setPickedDate(e.target.value)}
+              className="px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+            />
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Error State */}
       {error && (
         <div
           role="alert"
@@ -161,15 +313,19 @@ const Appointments = () => {
         </div>
       )}
 
-      {/* Table Container */}
+      {/* Table */}
       <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center p-12">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-400" />
           </div>
-        ) : filteredAppointments.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="text-center p-12 text-gray-500 dark:text-slate-400 text-sm">
-            No appointments found matching your criteria.
+            {pickedDate
+              ? "No appointments on that date."
+              : dateFilter === "today"
+                ? "Nothing is due today."
+                : "No appointments found matching your criteria."}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -186,55 +342,100 @@ const Appointments = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-slate-800 text-sm">
-                {filteredAppointments.map((appt, idx) => (
-                  <tr
-                    key={appt.id || appt._id || idx}
-                    className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition"
-                  >
-                    <td className="p-4">
-                      <div className="font-medium text-gray-900 dark:text-slate-100">
-                        {appt.clientName || "N/A"}
-                      </div>
-                      <div className="text-xs text-gray-500 dark:text-slate-400">
-                        ID: {appt.clientId || "N/A"}
-                      </div>
-                    </td>
-                    <td className="p-4 font-mono text-xs text-slate-600 dark:text-slate-300">
-                      {appt?.appointmentId || "—"}
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1.5 text-gray-700 dark:text-teal-300">
-                        <Calendar className="w-4 h-4 text-gray-400 dark:text-slate-400" />
-                        {appt.appointmentDate
-                          ? new Date(appt.appointmentDate).toLocaleString([], {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            })
-                          : "N/A"}
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1.5 text-gray-700 dark:text-slate-200">
-                        <User className="w-4 h-4 text-gray-400 dark:text-slate-500" />
-                        {appt.doctorName || "Unassigned"}
-                      </div>
-                    </td>
-                    <td className="p-4">{getStatusBadge(appt.status)}</td>
-                    <td className="p-4 text-gray-500 dark:text-slate-300 max-w-xs truncate">
-                      {appt.notes || "-"}
-                    </td>
-                    <td className="p-4">
-                      <button
-                        type="button"
-                        onClick={() => handleAttend(appt)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition cursor-pointer"
+                {rows.map(({ appt, date, bucket }, idx) => {
+                  const isNewGroup = showGroupHeaders && (idx === 0 || rows[idx - 1].bucket !== bucket);
+                  const closed = isClosed(appt.status);
+                  const overdue = bucket === "past" && !closed;
+
+                  return (
+                    <React.Fragment key={appt.id || appt._id || idx}>
+                      {isNewGroup && (
+                        <tr className="bg-slate-50 dark:bg-slate-800/40">
+                          <td
+                            colSpan={7}
+                            className={`px-4 py-2 text-[11px] font-bold uppercase tracking-wider ${bucket === "today"
+                                ? "text-blue-700 dark:text-blue-300"
+                                : "text-slate-500 dark:text-slate-400"
+                              }`}
+                          >
+                            {BUCKET_TITLE[bucket]}
+                            {bucket === "today" && date
+                              ? ` · ${date.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" })}`
+                              : ""}
+                            <span className="ml-2 font-medium normal-case tracking-normal text-slate-400">
+                              {counts[bucket] ?? ""}
+                            </span>
+                          </td>
+                        </tr>
+                      )}
+                      <tr
+                        className={`transition ${bucket === "today"
+                            ? "bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                            : "hover:bg-gray-50 dark:hover:bg-slate-800/50"
+                          }`}
                       >
-                        <Stethoscope className="w-3.5 h-3.5" />
-                        Attend
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        <td className="p-4">
+                          <div className="font-medium text-gray-900 dark:text-slate-100">
+                            {appt.clientName || "N/A"}
+                          </div>
+                          <div className="text-xs text-gray-500 dark:text-slate-400">
+                            ID: {appt.clientId || "N/A"}
+                          </div>
+                        </td>
+                        <td className="p-4 font-mono text-xs text-slate-600 dark:text-slate-300">
+                          {appt.displayId || appt.appointmentId || "—"}
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-1.5 text-gray-700 dark:text-teal-300">
+                            <Calendar className="w-4 h-4 text-gray-400 dark:text-slate-400" />
+                            {date
+                              ? date.toLocaleString([], {
+                                dateStyle: "medium",
+                                ...(/^\d{4}-\d{2}-\d{2}$/.test(String(appt.appointmentDate))
+                                  ? {}
+                                  : { timeStyle: "short" }),
+                              })
+                              : "N/A"}
+                          </div>
+                          <div className="mt-1 flex gap-1">
+                            {bucket === "today" && (
+                              <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase tracking-wide">
+                                Today
+                              </span>
+                            )}
+                            {overdue && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[10px] font-bold uppercase tracking-wide border border-amber-200 dark:border-amber-900">
+                                Overdue
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-1.5 text-gray-700 dark:text-slate-200">
+                            <User className="w-4 h-4 text-gray-400 dark:text-slate-500" />
+                            {appt.doctorName || "Unassigned"}
+                          </div>
+                        </td>
+                        <td className="p-4">{getStatusBadge(appt.status)}</td>
+                        <td className="p-4 text-gray-500 dark:text-slate-300 max-w-xs truncate">
+                          {appt.notes || "-"}
+                        </td>
+                        <td className="p-4">
+                          <button
+                            type="button"
+                            disabled={closed}
+                            onClick={() => handleAttend(appt)}
+                            title={closed ? "This appointment is already closed" : "Start consultation"}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-indigo-600"
+                          >
+                            <Stethoscope className="w-3.5 h-3.5" />
+                            Attend
+                          </button>
+                        </td>
+                      </tr>
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -278,10 +479,7 @@ const Appointments = () => {
       {isConsultationOpen && selectedAppointment && (
         <div
           className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto"
-          onClick={() => {
-            setIsConsultationOpen(false);
-            setSelectedAppointment(null);
-          }}
+          onClick={closeConsultation}
         >
           <div
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-4xl w-full p-6 space-y-4 shadow-2xl relative my-8 max-h-[90vh] overflow-y-auto"
@@ -289,10 +487,7 @@ const Appointments = () => {
           >
             <button
               type="button"
-              onClick={() => {
-                setIsConsultationOpen(false);
-                setSelectedAppointment(null);
-              }}
+              onClick={closeConsultation}
               className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors z-10 cursor-pointer"
             >
               <X size={20} />
@@ -316,13 +511,9 @@ const Appointments = () => {
 
             <ConsultationForm
               appointmentData={selectedAppointment}
-              onCancel={() => {
-                setIsConsultationOpen(false);
-                setSelectedAppointment(null);
-              }}
+              onCancel={closeConsultation}
               onSuccess={() => {
-                setIsConsultationOpen(false);
-                setSelectedAppointment(null);
+                closeConsultation();
                 fetchAppointments();
               }}
             />

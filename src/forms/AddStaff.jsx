@@ -18,6 +18,17 @@ const AUTH_ERRORS = {
 const inputClass =
     "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:text-white text-slate-900 placeholder:dark:text-white text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
 
+    const STAFF_ROLES = [
+  { value: "admin", label: "Admin" },
+  { value: "doctor", label: "Doctor" },
+  { value: "clinical_officer", label: "Clinical Officer" },
+  { value: "nurse", label: "Nurse" },
+  { value: "pharmacist", label: "Pharmacist" },
+  { value: "lab_technician", label: "Lab Technician" },
+  { value: "receptionist", label: "Receptionist" },
+  { value: "cashier", label: "Cashier / Billing" },
+  { value: "staff", label: "General Staff" },
+];
 // onCreated(uid) is called after the staff member is fully created.
 // The tenant is taken from the server session, so no tenantId is sent.
 const AddStaff = ({ onCreated }) => {
@@ -213,8 +224,11 @@ const AddStaff = ({ onCreated }) => {
                         onChange={(e) => setRole(e.target.value)}
                         className={`${inputClass} bg-white dark:bg-gray-800`}
                     >
-                        <option value="staff">Staff</option>
-                        <option value="admin">Admin</option>
+                        {STAFF_ROLES.map((r) => (
+                            <option key={r.value} value={r.value}>
+                                {r.label}
+                            </option>
+                        ))}
                     </select>
                 </div>
 
