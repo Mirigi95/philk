@@ -2,7 +2,17 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { firestore } from "../_utilis/firebaseAdmin.js";
 import { verifySession } from "../auth/verify.js";
 
-const ALLOWED_ROLES = ["staff", "admin"];
+const ALLOWED_ROLES = [
+  "admin",
+  "doctor",
+  "clinical_officer",
+  "nurse",
+  "pharmacist",
+  "lab_technician",
+  "receptionist",
+  "cashier",
+  "staff",
+];
 const FIRESTORE_ALREADY_EXISTS = 6;
 
 const isNonEmptyString = (v) => typeof v === "string" && v.trim().length > 0;

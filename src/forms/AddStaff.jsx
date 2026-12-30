@@ -29,6 +29,7 @@ const inputClass =
   { value: "cashier", label: "Cashier / Billing" },
   { value: "staff", label: "General Staff" },
 ];
+const ALLOWED_ROLES = ["staff", "admin"];
 // onCreated(uid) is called after the staff member is fully created.
 // The tenant is taken from the server session, so no tenantId is sent.
 const AddStaff = ({ onCreated }) => {

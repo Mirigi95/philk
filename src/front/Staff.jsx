@@ -6,6 +6,19 @@ import AddStaff from "../forms/AddStaff";
 const apiError = (err, fallback) =>
   err?.response?.data?.error || err?.message || fallback;
 
+
+const STAFF_ROLES = [
+  { value: "admin", label: "Admin" },
+  { value: "doctor", label: "Doctor" },
+  { value: "clinical_officer", label: "Clinical Officer" },
+  { value: "nurse", label: "Nurse" },
+  { value: "pharmacist", label: "Pharmacist" },
+  { value: "lab_technician", label: "Lab Technician" },
+  { value: "receptionist", label: "Receptionist" },
+  { value: "cashier", label: "Cashier / Billing" },
+  { value: "staff", label: "General Staff" },
+];
+
 const Staff = ({ tenantId }) => {
   const [openForm, setOpenForm] = useState(false);
   const [staffList, setStaffList] = useState([]);
@@ -121,11 +134,10 @@ const Staff = ({ tenantId }) => {
         <button
           type="button"
           onClick={() => setOpenForm((prev) => !prev)}
-          className={`inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
-            openForm
+          className={`inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${openForm
               ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
               : "bg-blue-600 text-white hover:bg-blue-700"
-          }`}
+            }`}
         >
           {openForm ? "Close Form" : "Add Staff"}
         </button>
@@ -186,12 +198,14 @@ const Staff = ({ tenantId }) => {
                           <select
                             aria-label={`Role for ${member.displayName || member.email}`}
                             value={member.role || "staff"}
-                            disabled={locked}
                             onChange={(e) => handleRoleChange(member, e.target.value)}
                             className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
                           >
-                            <option value="staff">Staff</option>
-                            <option value="admin">Admin</option>
+                            {STAFF_ROLES.map((r) => (
+                              <option key={r.value} value={r.value}>
+                                {r.label}
+                              </option>
+                            ))}
                           </select>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-slate-600">
@@ -199,11 +213,10 @@ const Staff = ({ tenantId }) => {
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                              isActive
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${isActive
                                 ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
                                 : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/20"
-                            }`}
+                              }`}
                           >
                             {isActive ? "Active" : "Inactive"}
                           </span>
@@ -268,6 +281,6 @@ const Staff = ({ tenantId }) => {
       )}
     </div>
   );
-}; 
+};
 
 export default Staff;

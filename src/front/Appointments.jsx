@@ -63,7 +63,7 @@ const Appointments = () => {
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [dateFilter, setDateFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState(() => dateKey(new Date()));
   const [pickedDate, setPickedDate] = useState(() => dateKey(new Date())); // specific day (YYYY-MM-DD); overrides the chips
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -88,7 +88,7 @@ const Appointments = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [pickedDate]);
 
   useEffect(() => {
     fetchAppointments();
